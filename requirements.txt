@@ -1,0 +1,7 @@
+# Our code: plotting, tests. The app uses Tkinter, which comes with Python.
+matplotlib>=3.8
+numpy
+pytest>=8.0
+# Only for checking our evaluator against the OFFICIAL ESA scorer (tests/test_official_scorer.py, app tab 4):
+torch
+loguru

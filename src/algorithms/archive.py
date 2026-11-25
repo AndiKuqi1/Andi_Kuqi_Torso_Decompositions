@@ -1,0 +1,49 @@
+"""Shared by all algorithms: the Pareto archive and the time / stop check."""
+
+from __future__ import annotations
+
+import time
+
+from torso.evaluator import hypervolume_pct, tradeoff_curve
+from vsi.pareto import pareto_filter, select_best
+
+SUBMISSION_LIMIT = 20       # the challenge accepts at most 20 decision vectors per problem
+
+
+class Archive:
+    """Non-dominated (width, t) points found so far, each with the order that produced it."""
+
+    def __init__(self, n: int):
+        self.n = n
+        self.orders: list[list[int]] = []                    # orders we keep (items refer to them by index)
+        self.items: list[tuple[tuple[int, int], int]] = []   # ((width, t), index into self.orders)
+
+    def add(self, order: list[int], degrees: list[int]) -> bool:
+        """Add every trade-off point of one order. Returns True if the front improved. O(k log k)."""
+        before = [p for p, _ in self.items]
+        self.orders.append(list(order))
+        k = len(self.orders) - 1
+        self.items = pareto_filter(self.items + [(p, k) for p in tradeoff_curve(degrees)])
+        return [p for p, _ in self.items] != before
+
+    def points(self) -> list[tuple[int, int]]:
+        return [p for p, _ in self.items]
+
+    def hypervolume_pct(self) -> float:
+        return hypervolume_pct(self.points(), self.n)
+
+    def best_vectors(self, limit: int = SUBMISSION_LIMIT) -> list[list[int]]:
+        """At most `limit` decision vectors, chosen greedily for the largest hypervolume."""
+        chosen = select_best(self.items, limit, (self.n, self.n))
+        return [self.orders[k] + [t] for (width, t), k in chosen]
+
+
+def improved(meter, archive: Archive) -> None:
+    """Report progress: hypervolume for the convergence chart, the current front for the GUI."""
+    meter.front = archive.points()
+    meter.record(archive.hypervolume_pct())
+
+
+def keep_going(deadline: float, meter) -> bool:
+    """True while there is time left and nobody pressed Stop (the GUI sets meter.stop = True)."""
+    return time.perf_counter() < deadline and not getattr(meter, "stop", False)

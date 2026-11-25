@@ -1,0 +1,55 @@
+# Design decisions log
+
+Append one entry per decision (agents: always do this when adding or changing an algorithm).
+
+```
+## YYYY-MM-DD — <title>
+- What: …
+- Why: …
+- Complexity: …
+- Alternatives tried / rejected: …
+```
+
+## 2026-11-25 — Our own evaluator instead of the official scorer
+- What: `src/evaluator.py` scores x = [order, t] -> [width, t] with the official penalties (duplicate vertex
+  or t out of range -> [501, n]; any out-degree > 500 -> width 501). Two versions: a literal elimination game
+  (`elimination_degrees_reference`) and a fast one (`elimination_degrees`).
+- Why: the official scorer needs pygmo (no Windows / Python 3.14 package) and torch, and builds an n x n matrix
+  with O(n^2) work per vertex. Experiments need thousands of evaluations.
+- Fast version: symbolic elimination / elimination tree. Each position keeps a bitset of its later neighbours;
+  when it is eliminated, the bitset (minus the parent = smallest later neighbour) is OR-ed into the parent's
+  bitset. Same filled graph, one OR per vertex instead of |N(v)|^2 edge insertions.
+- Complexity: O(m + n * n/64) word operations, O(n^2/64) memory (bits). Reference: O(sum deg^2) in the filled graph.
+- Verified: equal to the reference on 300 random graphs; equal to the official scorer on all three real graphs
+  (tests/test_official_scorer.py, pygmo replaced by an empty stand-in — it is never used by fitness()).
+- Observation used by all algorithms: one simulation gives every position's out-degree, so the width for EVERY
+  threshold t is a suffix maximum — one order yields a whole curve of trade-offs in O(n).
+
+## 2026-11-25 — Baseline: random search, fixed
+- What: random permutations (Fisher–Yates shuffle), each contributing its whole trade-off curve to a Pareto
+  archive; at most 20 vectors returned, chosen greedily for hypervolume (`vsi.pareto.select_best`).
+- Why: the VSI starter drew each vertex independently, so it never produced a valid permutation (0 of 2000).
+- Result (10 s): small graph 95.7 % hypervolume; medium and large graphs: every random order breaks the
+  500 bound -> no valid solution. This motivates the greedy heuristics.
+
+## 2026-11-25 — Greedy constructions: min-degree and weighted greedy
+- What: `src/algorithms/greedy.py`. Min-degree eliminates the vertex with the fewest remaining neighbours.
+  Weighted greedy (our variant) uses score = current degree + alpha * original degree, random tie-breaks, and cycles
+  through alphas [1, 0, 0.5, 2, 0.25, -0.25] until the time budget ends; every order adds its whole curve.
+- Why: random orders break the 500 bound on the medium and large graphs; min-degree is the classic treewidth
+  heuristic; the original-degree term delays hubs of the original graph, which collect fill edges.
+- Complexity: O(sum of deg(v)^2 + F log n) per order (F = fill edges), space O(n + m + F).
+- Result (20 s): width at t = 0 — small 20 -> 19, medium 285 -> 274 (about 264 with 2 min), large 499 = 499.
+- Alternatives: random-insertion local search on min-degree orders (60 s) improved hypervolume only by
+  about 0.01 percentage points, so it was not kept as the main method.
+
+## 2026-11-25 — Lower bounds (degeneracy, minor-min-width)
+- What: `src/torso/bounds.py`. Both are treewidth lower bounds, hence lower bounds for the width at t = 0.
+- Why: to know how far a heuristic is from optimal. Large graph: bound 499 = min-degree width 499 -> proven optimal.
+- Complexity: O((n + m) log n) and O(sum of merged neighbourhoods * log n); about 1 s on the large graph.
+
+## 2026-11-25 — Project layout and the app
+- What: `src/torso` (problem), `src/algorithms` (one file per algorithm), `src/gui` (app), `tools/vsi` (library).
+  Tkinter + Matplotlib app with four tabs: step-by-step demo, live run, comparison, verification.
+- Why: Tkinter ships with Python (nothing to install, works offline). The demo logic (`src/gui/demo_model.py`)
+  is separate from drawing so it is tested against the evaluator.

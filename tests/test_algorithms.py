@@ -5,6 +5,7 @@ import random
 
 import pytest
 
+from algorithms.archive import Archive
 from algorithms.greedy import greedy_order
 from torso.bounds import contraction_degeneracy, degeneracy, lower_bound
 from torso.evaluator import elimination_degrees_reference
@@ -48,6 +49,17 @@ def test_bounds_on_known_graphs():
     grid = graph_from_edges([(r * 4 + c, r * 4 + c + 1) for r in range(4) for c in range(3)]
                             + [(r * 4 + c, (r + 1) * 4 + c) for r in range(3) for c in range(4)])
     assert degeneracy(grid) == 2 and degeneracy(grid) <= lower_bound(grid) <= 4   # 4x4 grid: treewidth 4
+
+
+def test_archive_stores_only_orders_that_improve_the_front():
+    archive = Archive(4)
+    assert archive.add([0, 1, 2, 3], [2, 2, 1, 0])          # first order: always new
+    assert not archive.add([3, 2, 1, 0], [2, 2, 1, 0])      # same curve: rejected, not stored
+    assert len(archive.orders) == 1
+    assert archive.add([1, 0, 2, 3], [1, 1, 1, 0])          # better width at t = 0: stored
+    assert archive.points() == [(0, 3), (1, 0)]
+    for vector in archive.best_vectors():                    # every vector points to a stored order
+        assert vector[:-1] in archive.orders
 
 
 def test_min_degree_is_optimal_on_a_tree():

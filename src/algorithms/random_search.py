@@ -9,7 +9,8 @@ Pseudocode
         archive.add(every (width, t) point of d)        (suffix maxima, O(n))
     return the <= 20 archive points with the largest hypervolume
 
-Time per iteration: O(n) + one simulation (O(m + n^2/64)). Space: O(n + m) plus the archive.
+Time per iteration: O(n) + one simulation (O((n + m) * n/64)). Space: O(n * n/64) for the simulation
+plus the archive (only orders that improved the front are stored).
 Purpose: the bar every real algorithm must beat.
 """
 

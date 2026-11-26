@@ -19,12 +19,17 @@ class Archive:
         self.items: list[tuple[tuple[int, int], int]] = []   # ((width, t), index into self.orders)
 
     def add(self, order: list[int], degrees: list[int]) -> bool:
-        """Add every trade-off point of one order. Returns True if the front improved. O(k log k)."""
-        before = [p for p, _ in self.items]
+        """Add every trade-off point of one order. Returns True if the front improved.
+
+        Time O(n + k log k) (curve + Pareto filter, k = points). The order is stored ONLY if it improved the
+        front, so memory grows with the number of improvements, not with the number of orders tried."""
+        k = len(self.orders)                                   # index the order WOULD get
+        merged = pareto_filter(self.items + [(p, k) for p in tradeoff_curve(degrees)])
+        if [p for p, _ in merged] == self.points():
+            return False                                       # nothing new: keep the archive as it was
         self.orders.append(list(order))
-        k = len(self.orders) - 1
-        self.items = pareto_filter(self.items + [(p, k) for p in tradeoff_curve(degrees)])
-        return [p for p, _ in self.items] != before
+        self.items = merged
+        return True
 
     def points(self) -> list[tuple[int, int]]:
         return [p for p, _ in self.items]

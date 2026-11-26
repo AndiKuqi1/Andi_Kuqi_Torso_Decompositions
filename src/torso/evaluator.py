@@ -64,7 +64,10 @@ def elimination_degrees(adj: Graph, order, cap: int | None = MAX_WIDTH) -> list[
           because then w1 and w2 are both in R[p].
       So each step is ONE bitset OR instead of |R[i]|^2 edge insertions.
 
-    Time O(m + n * n/64) word operations (Python ints are bitsets), space O(n * n/64) bits.
+    Time O((n + m) * n/64) word operations (Python ints are bitsets of up to n bits = n/64 machine words;
+    building each row ORs one bit per edge, each elimination step does one OR + one bit count).
+    The same for every order (best = worst), except that it stops early when a degree exceeds the cap.
+    Space O(n * n/64) words.
     """
     n = len(order)
     pos = [0] * n

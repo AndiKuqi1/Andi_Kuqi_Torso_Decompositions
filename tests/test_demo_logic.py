@@ -4,8 +4,8 @@ import random
 
 import pytest
 
-from gui.demo_model import (EXAMPLE_ORDER, EXAMPLE_T, example_graph, grid_graph, parse_order, play,
-                            random_demo_graph)
+from gui.demo_model import (EXAMPLE_ORDER, EXAMPLE_T, PARTY_BAD_ORDER, PARTY_GOOD_ORDER, example_graph,
+                            grid_graph, party_graph, play, random_demo_graph)
 from torso.evaluator import elimination_degrees_reference, fitness
 
 
@@ -14,6 +14,16 @@ def test_demo_reproduces_the_official_example():
     assert game.torso(EXAMPLE_T) == [6, 8, 9, 7]
     assert game.width(EXAMPLE_T) == 2
     assert fitness(example_graph(), EXAMPLE_ORDER + [EXAMPLE_T]) == [2, EXAMPLE_T]
+
+
+def test_party_example_from_the_readme():
+    good = play(party_graph(), PARTY_GOOD_ORDER)
+    assert good.degrees() == [2, 2, 1, 1, 0] and good.width(0) == 2
+    assert good.steps[0].fill == [(1, 2)]                       # A leaves: B and C get introduced
+    bad = play(party_graph(), PARTY_BAD_ORDER)
+    assert bad.steps[0].fill == [(1, 2), (1, 4), (2, 4)]        # D leaves first: 3 new edges
+    assert bad.width(0) == 3
+    assert good.width(2) == 1                                    # the first 2 guests are "free"
 
 
 @pytest.mark.parametrize("seed", range(30))
@@ -29,7 +39,7 @@ def test_demo_degrees_equal_the_evaluator(seed):
 
 
 def test_demo_graphs_are_connected():
-    for adj in (example_graph(), random_demo_graph(12, 5), grid_graph()):
+    for adj in (party_graph(), example_graph(), random_demo_graph(12, 5), grid_graph()):
         seen, stack = {0}, [0]
         while stack:
             for u in adj[stack.pop()]:
@@ -37,11 +47,3 @@ def test_demo_graphs_are_connected():
                     seen.add(u)
                     stack.append(u)
         assert len(seen) == len(adj)
-
-
-def test_parse_order():
-    assert parse_order("2, 0 1", 3) == [2, 0, 1]
-    with pytest.raises(ValueError):
-        parse_order("0 0 1", 3)
-    with pytest.raises(ValueError):
-        parse_order("0 1", 3)

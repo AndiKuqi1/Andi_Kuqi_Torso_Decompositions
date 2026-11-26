@@ -12,6 +12,15 @@ from dataclasses import dataclass, field
 
 from torso.graph import Graph, graph_from_edges
 
+# The "party" used to explain the problem: guests A..E, an edge = "they know each other".
+#    A --- B
+#    |     |
+#    C --- D --- E
+PARTY_NAMES = "ABCDE"
+PARTY_EDGES = [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)]
+PARTY_GOOD_ORDER = [0, 1, 2, 3, 4]          # A, B, C, D, E  -> width 2
+PARTY_BAD_ORDER = [3, 0, 1, 2, 4]           # D leaves first -> 3 new edges, width 3
+
 # Worked example of the official challenge page: x = [0,1,2,4,5,3,6,8,9,7, t=6] -> torso size 4, width 2.
 EXAMPLE_EDGES = [(0, 1), (0, 2), (1, 6), (2, 8), (3, 8), (3, 9), (4, 5), (4, 6), (4, 7)]
 EXAMPLE_ORDER = [0, 1, 2, 4, 5, 3, 6, 8, 9, 7]
@@ -76,6 +85,10 @@ def play(adj: Graph, order: list[int]) -> Game:
 
 
 # --------------------------------------------------------------------------- demo graphs
+def party_graph() -> Graph:
+    return graph_from_edges(PARTY_EDGES, len(PARTY_NAMES))
+
+
 def example_graph() -> Graph:
     return graph_from_edges(EXAMPLE_EDGES, 10)
 
@@ -94,11 +107,3 @@ def grid_graph(rows: int = 3, cols: int = 4) -> Graph:
     edges = [(r * cols + c, r * cols + c + 1) for r in range(rows) for c in range(cols - 1)]
     edges += [(r * cols + c, (r + 1) * cols + c) for r in range(rows - 1) for c in range(cols)]
     return graph_from_edges(edges, rows * cols)
-
-
-def parse_order(text: str, n: int) -> list[int]:
-    """'0 1 2, 4' -> [0, 1, 2, 4]; raises ValueError unless it is a permutation of 0 … n-1."""
-    order = [int(tok) for tok in text.replace(",", " ").split()]
-    if sorted(order) != list(range(n)):
-        raise ValueError(f"Rendi duhet t'i përmbajë të gjitha kulmet 0 … {n - 1} nga një herë.")
-    return order

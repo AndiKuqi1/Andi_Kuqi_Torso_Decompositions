@@ -53,3 +53,20 @@ Append one entry per decision (agents: always do this when adding or changing an
   Tkinter + Matplotlib app with four tabs: step-by-step demo, live run, comparison, verification.
 - Why: Tkinter ships with Python (nothing to install, works offline). The demo logic (`src/gui/demo_model.py`)
   is separate from drawing so it is tested against the evaluator.
+
+## 2026-11-26 — Archive memory fix and complexity table
+- What: `Archive.add` stores an order only when it improves the front (before: every order was stored).
+  README section 4.7 lists best / worst time and space for every algorithm.
+- Why: random search tries thousands of orders, so memory grew with R * n instead of I * n
+  (R = orders tried, I = improvements). While checking complexity we also corrected the fast evaluator
+  to O((n + m) * n/64): building each row costs n/64 words per edge.
+- Test: `test_archive_stores_only_orders_that_improve_the_front`.
+
+## 2026-11-26 — Simpler app and README
+- What: tab 1 is now "the party" (5 guests A–E, one "Next step" button, one plain sentence per step, a 4-column
+  table); the official ESA example stays as a second graph. Removed: the linear view, the manual order field,
+  random/grid demo graphs in the GUI. Tab 2: plain algorithm names, no seed field, one plot, the lower bound
+  is computed automatically in the background and the result is explained in one sentence.
+  The README starts with the party explanation; technical terms are introduced only after it.
+- Why: the app and README must be understandable without knowing graph theory first, and easy to present.
+- Test: `test_party_example_from_the_readme` checks the numbers used in the README and the app.

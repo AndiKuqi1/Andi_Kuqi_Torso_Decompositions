@@ -1,13 +1,53 @@
 # Torso Decompositions
 
 **Projekt në Dizajnimin dhe Analizën e Algoritmeve** · Andi Kuqi
-Problemi: [ESA SpOC 3 — Torso Decompositions](https://optimise.esa.int/challenge/spoc-3-torso-decompositions/About) ·
-përshkrimi i plotë: [docs/PROBLEM.md](docs/PROBLEM.md)
+Problemi vjen nga konkursi [ESA SpOC 3 — Torso Decompositions](https://optimise.esa.int/challenge/spoc-3-torso-decompositions/About).
+Përshkrimi zyrtar i plotë: [docs/PROBLEM.md](docs/PROBLEM.md).
 
 <!-- vsi:status:start -->
 **Progress / Progresi:** `████████████░░░░ 75%  (15/20)`  
 **Next step / Hapi i radhës:** Improvement method (local search / simulated annealing / tabu)
 <!-- vsi:status:end -->
+
+## Problemi me fjalë të thjeshta
+
+Imagjino një festë. Një vijë mes dy mysafirëve do të thotë "këta njihen":
+
+```
+   A ─── B
+   │     │
+   C ─── D ─── E
+```
+
+Mysafirët **largohen një nga një**, sipas një radhe që e zgjedhim ne. **Rregulli i vetëm:** kush largohet, i
+prezanton me njëri-tjetrin të gjithë të njohurit e tij që janë **ende në festë**. Pra shtohen vija të reja.
+
+Radha **A, B, C, D, E**:
+
+| Hapi | Largohet | Të njohurit në festë | Çfarë ndodh | Numri |
+|---|---|---|---|---|
+| 1 | A | B, C | B dhe C prezantohen → vijë e re **B─C** | 2 |
+| 2 | B | C, D | njihen tashmë | 2 |
+| 3 | C | D | vetëm një | 1 |
+| 4 | D | E | vetëm një | 1 |
+| 5 | E | askush | – | 0 |
+
+- **Numri** (në libra: *out-degree*) = sa të njohur kishte në festë kur u largua.
+- **Gjerësia** (*width*) = numri më i madh në tabelë. Këtu: **2**.
+- Nëse **D largohet i pari**, ai ka 3 të njohur (B, C, E) dhe shton 3 vija → gjerësia **3**. **Radha ka rëndësi.**
+
+**Torso:** zgjedhim edhe një numër `t`. Mysafirët e parë `t` janë "falas" (nuk numërohen). Numërohen vetëm të
+tjerët, dhe ky grup quhet **torso**. Duam dy gjëra që shkojnë kundër njëra-tjetrës:
+
+1. sa më **pak** mysafirë falas (torso e madhe);
+2. gjerësi sa më e **vogël**.
+
+Prandaj nuk ka një përgjigje të vetme, por një listë **kompromisesh** (p.sh. "0 falas → gjerësia 19,
+50 falas → gjerësia 10"). ESA e vlerëson listën me **hipervëllimin**: sa më i madh, aq më mirë. Dorëzohen deri
+në 20 zgjidhje.
+
+**Detyra:** grafet e ESA kanë 1 357, 1 399 dhe 2 426 kulme. Radhët e mundshme janë `n!`, shumë më tepër se
+atomet në univers, kështu që i kërkojmë me algoritme të zgjuara.
 
 ## Si ta nisësh
 
@@ -19,159 +59,178 @@ python tasks.py data              tre grafet zyrtare + vlerësuesi zyrtar i ESA
 python app.py                     aplikacioni   (në Windows mjafton dy-klik te Torso.bat)
 ```
 
-Komanda të tjera: `python tasks.py test` (testet), `python tasks.py run --budget 30` (eksperimenti i plotë),
-`python tasks.py plots`, `python tasks.py report`, `python tasks.py check`.
+Të tjera: `python tasks.py test` (testet), `python tasks.py run --budget 30` (eksperimenti i plotë),
+`python tasks.py plots`, `python tasks.py report`.
 
 ### Aplikacioni
 
 | Skeda | Çfarë tregon |
 |---|---|
-| **1 · Si funksionon** | Loja e eliminimit hap pas hapi në një graf të vogël: skajet fill, out-degree, torso, gjerësia. |
-| **2 · Algoritmi në grafet reale** | Zgjidh grafin dhe algoritmin; fronti Pareto rritet live; kufiri i poshtëm vërteton optimalitetin. |
-| **3 · Krahasimi** | Të gjithë algoritmet × të gjitha grafet: tabela dhe frontet. |
-| **4 · Verifikimi** | Hap një skedar submission dhe e rivlerëson me vlerësuesin tonë dhe me atë **zyrtar** të ESA. |
+| **1 · Si funksionon (festa)** | Festa e mësipërme hap pas hapi, me butonin "Hapi tjetër". Çdo hap shpjegohet me një fjali. |
+| **2 · Grafet e vërteta** | Zgjidh grafin dhe algoritmin, shtyp Fillo. Tregon gjerësinë e gjetur dhe sa larg jemi nga më e mira e mundshme. |
+| **3 · Krahasimi** | Të gjithë algoritmet në të gjitha grafet, në një tabelë. |
+| **4 · Kontrolli zyrtar** | Kontrollon zgjidhjet tona me programin **zyrtar** të ESA. |
 
 ## Struktura
 
 ```
-├── app.py, Torso.bat     aplikacioni (GUI)
+├── app.py, Torso.bat     aplikacioni
 ├── tasks.py              komandat e projektit
 ├── src/
-│   ├── torso/            PROBLEMI: leximi i grafit, vlerësuesi, kufijtë e poshtëm, vlerësuesi zyrtar
-│   ├── algorithms/       ALGORITMET: random_search, min_degree, weighted_greedy (+ arkivi Pareto)
+│   ├── torso/            PROBLEMI: leximi i grafit, llogaritja e gjerësisë, kufijtë e poshtëm
+│   ├── algorithms/       ALGORITMET: random_search, min_degree, weighted_greedy
 │   ├── gui/              aplikacioni (Tkinter + Matplotlib)
 │   └── run.py            eksperimenti: çdo algoritëm × çdo graf → results/
-├── tests/                testet e korrektësisë
-├── docs/                 problemi, kërkesat, vendimet e dizajnit, figurat
-└── tools/vsi/            librari ndihmëse (matja, eksperimentet, grafikët) — jo pjesë e algoritmeve
+├── tests/                testet
+├── docs/                 problemi, kërkesat, vendimet, figurat
+└── tools/vsi/            librari ndihmëse (matja, grafikët), jo pjesë e algoritmeve
 ```
-
-`data/`, `official/` dhe `results/` krijohen nga komandat dhe nuk ruhen në git.
 
 ## Raporti
 
 ### 1. Problemi
 
-Hyrja: një graf `G = (V, E)` me `n` kulme. Zgjidhja: `x = [p1, …, pn, t]`, një **rend eliminimi** i të gjitha
-kulmeve dhe një prag `t`.
+Hyrja është një graf me `n` kulme (mysafirët) dhe `m` skaje (njohjet). Zgjidhja është
+`x = [p1, …, pn, t]`: një radhë e të gjitha kulmeve plus numri `t`.
 
-1. Rendi orienton çdo skaj nga kulmi i hershëm te kulmi i vonë.
-2. Kulmet eliminohen me radhë. Kur eliminohet `v`, fqinjët e tij që ende s'janë eliminuar (**out-neighbours**)
-   lidhen të gjithë mes vete (**skajet fill**), pastaj `v` fshihet. Numri i tyre është **out-degree** i `v`.
-3. **Torso** = kulmet në pozitat `t … n−1`. **Gjerësia** = out-degree më i madh brenda torsos.
+- Kur largohet (*eliminohet*) kulmi `v`, fqinjët e tij që janë ende aty lidhen të gjithë mes vete
+  (**skajet fill**). Numri i tyre është **out-degree** i `v`.
+- **Torso** = kulmet në pozitat `t … n−1`. **Gjerësia** = out-degree më i madh brenda torsos.
+- Rregull zyrtar: nëse ndonjë kulm ka out-degree **mbi 500**, zgjidhja merr gjerësinë 501 (e pavlefshme).
 
-Dy objektiva: **madhësia e torsos `n − t` sa më e madhe** dhe **gjerësia sa më e vogël**. Nëse ndonjë kulm ka
-out-degree > 500, zgjidhja merr gjerësinë 501. Dorëzohen ≤ 20 zgjidhje; cilësia matet me **hipervëllimin**
-(sipërfaqja e dominuar nga pikat `(gjerësia, t)` deri te pika referuese `(n, n)`).
+Shembulli zyrtar `x = [0,1,2,4,5,3,6,8,9,7, 6]` jep torso `[6, 8, 9, 7]` dhe gjerësi 2. Ky është testi i parë
+i programit tonë, dhe skeda 1 e aplikacionit e luan hap pas hapi.
 
-```mermaid
-flowchart LR
-    G[("Grafi G")] --> X["Rendi p1…pn + pragu t"]
-    X --> E["Eliminimi: fqinjët pasues bëhen klikë"]
-    E --> D["out-degree i çdo pozite"]
-    D --> W["gjerësia = max out-degree në pozitat t…n−1"]
-    W --> H(["≤ 20 pika → hipervëllimi"])
-```
+### 2. Pse është problem i vështirë
 
-Shembulli zyrtar (`x = [0,1,2,4,5,3,6,8,9,7, 6]`) jep torso `[6, 8, 9, 7]`, madhësi 4, gjerësi 2. Ky është testi
-i parë i vlerësuesit tonë dhe skeda 1 e aplikacionit e luan hap pas hapi.
+Kur `t = 0` (askush falas), gjerësia më e vogël e mundshme quhet **treewidth** i grafit. Të vendosësh nëse
+treewidth ≤ k është **NP-complete** (Arnborg, Corneil, Proskurowski, 1987). Pra problemi ynë është NP-i vështirë
+që në rastin më të thjeshtë. Prandaj përdorim:
 
-### 2. Kompleksiteti i problemit
+- **heuristika** (greedy), që gjejnë shpejt zgjidhje të mira;
+- **kufij të poshtëm**, që tregojnë "askush nuk mund të bëjë më mirë se X". Kur zgjidhja jonë = X, ajo është
+  e vërtetuar optimale.
 
-Për `t = 0` torso është i gjithë grafi, dhe gjerësia më e vogël e mundshme mbi të gjitha renditjet është
-**treewidth** i grafit (gjerësia e një renditjeje eliminimi). Vendosja nëse treewidth ≤ k është
-**NP-complete** (Arnborg, Corneil, Proskurowski, 1987), prandaj problemi ynë është NP-i vështirë që në rastin
-`t = 0`. Hapësira e kërkimit është `n! · n` (për grafin e madh `2426! · 2426`), prandaj përdorim heuristika
-dhe **kufij të poshtëm** për të ditur sa larg jemi nga optimumi.
-
-> Pyetje e mundshme: "Me kufirin fiks 500, a nuk ekziston algoritëm linear (Bodlaender)?" Teorikisht po, për çdo
-> k fiks, por konstantja e tij rritet super-eksponencialisht me k dhe është e papërdorshme për k = 500.
-> Problemi i përgjithshëm (k pjesë e hyrjes) mbetet NP-i vështirë.
+> Pyetje e mundshme: "A nuk ka algoritëm linear (Bodlaender) për k fiks?" Po, teorikisht. Por konstantja e tij
+> rritet super-eksponencialisht me k, dhe për k = 500 është e papërdorshme.
 
 ### 3. Strukturat e të dhënave
 
 | Ku | Struktura | Pse |
 |---|---|---|
-| Grafi | listë fqinjësie `list[set[int]]` | `O(1)` "a janë fqinj?", bashkimi i fqinjësive në `O(grad)` |
-| Vlerësuesi i shpejtë | **bitset** për çdo pozitë (`int` i Python-it) | një veprim OR zëvendëson shtimin e `grad²` skajeve |
-| Greedy | **heap** me fshirje "lazy" | kulmi me pikë minimale në `O(log n)` |
-| Arkivi | lista e pikave jo-të-dominuara `(gjerësia, t)` | filtrimi Pareto `O(k log k)` |
+| Grafi | listë fqinjësh `list[set[int]]` | "a janë fqinj?" në `O(1)` |
+| Llogaritja e shpejtë e gjerësisë | **bitset** për çdo kulm (`int` i Python-it) | 64 fqinj përpunohen me një veprim |
+| Greedy | **heap** (radhë me prioritet) | kulmi me më pak fqinj gjendet në `O(log n)` |
+| Arkivi | lista e kompromiseve më të mira `(gjerësia, t)` | mbajmë vetëm ato që s'i mund askush |
 
 ### 4. Algoritmet
 
-**Vëzhgimi kyç (i përdorur nga të gjithë):** një simulim i një rendi jep out-degree `d[i]` të çdo pozite, prandaj
-gjerësia për **çdo** prag `t` është maksimumi i prapashtesës `max(d[t:])`. Pra një rend jep një kurbë të tërë
-me `n` kompromise në `O(n)` shtesë, jo një pikë të vetme.
+**Truku që përdorin të gjithë:** kur llogarisim numrat (out-degree) e një radhe një herë, marrim gjerësinë për
+**çdo** `t` njëherësh: është thjesht numri më i madh nga pozita `t` e tutje. Pra një radhë jep `n` kompromise,
+jo një.
 
-#### 4.1 Vlerësuesi i shpejtë (`src/torso/evaluator.py`)
+#### 4.1 Llogaritja e gjerësisë (`src/torso/evaluator.py`)
+
+Kemi dy versione që japin gjithmonë të njëjtin rezultat (e kontrollojnë testet):
+
+1. **I thjeshtë:** luan lojën fjalë për fjalë: shton vijat një nga një.
+2. **I shpejtë:** çdo kulm mban fqinjët e tij të mëvonshëm si **bitset**. Kur largohet, nuk i lidh të gjithë
+   fqinjët mes vete. Ia kalon listën vetëm fqinjit të parë që do të largohet pas tij (**"prindi"**). Lidhjet e
+   tjera do të krijohen gjithsesi kur të largohet prindi.
 
 ```
-pozita i ← bitset i fqinjëve të mëvonshëm të kulmit p_i
+R[i] ← bitset i fqinjëve të mëvonshëm të kulmit në pozitën i
 për i = 0 … n−1:
-    d[i] ← numri i biteve në R[i]           ; out-degree
-    nëse d[i] > 500: kthe "penalitet"
-    p ← biti më i vogël në R[i]             ; "prindi" = fqinji pasues më i hershëm
-    R[p] ← R[p] OR (R[i] pa p)
+    d[i] ← sa bit ka R[i]                  ; numri (out-degree)
+    nëse d[i] > 500: ndalo, e pavlefshme
+    p ← biti më i vogël në R[i]            ; prindi
+    R[p] ← R[p] OR (R[i] pa p)             ; një veprim i vetëm
 ```
 
-**Pse është i saktë:** kur eliminohet `i`, fqinjët e tij pasues bëhen klikë. Skajet `p–w` janë pikërisht ato që
-shtojmë te `R[p]`. Skajet `w1–w2` mes dy kulmeve të tjera do të krijohen gjithsesi kur eliminohet `p`, sepse
-atëherë të dy janë te `R[p]`. **Kompleksiteti:** `O(m + n · n/64)` veprime fjalësh, memoria `O(n²/64)` bit.
-Testet tregojnë që jep të njëjtin rezultat si versioni i drejtpërdrejtë (300 grafe të rastit) dhe si
-vlerësuesi **zyrtar** i ESA në të tre grafet.
+Rezultati përputhet me programin **zyrtar** të ESA në të tre grafet.
 
-#### 4.2 Random search — baseline (`src/algorithms/random_search.py`)
+#### 4.2 Random search (`src/algorithms/random_search.py`)
 
-Renditje uniformisht të rastit (Fisher–Yates) deri sa mbaron koha; çdo renditje i shton arkivit kurbën e saj.
-`O(n + simulim)` për iterim. Shërben si pikë krahasimi.
+Provon radhë krejt të rastit derisa mbaron koha. Shërben vetëm për krahasim. Në grafet e mesëm dhe të madh
+**asnjë** radhë e rastit nuk mbetet nën 500, dhe kjo tregon pse duhet një strategji.
 
 #### 4.3 Min-degree greedy (`src/algorithms/greedy.py`)
 
+**Ideja:** çdo hap largon kulmin që ka **më pak** fqinj tani. Numri i tij mbetet i vogël, dhe shtohen pak vija.
+
 ```
-heap ← të gjitha kulmet sipas gradës aktuale
 sa ka kulme:
-    v ← kulmi me gradën më të vogël           ; out-degree i v = kjo gradë
-    lidh fqinjët e v mes vete (fill), fshi v
-    përditëso gradën e fqinjëve në heap
+    v ← kulmi me më pak fqinj               (heap)
+    lidh fqinjët e v mes vete, fshi v
+    përditëso numrin e fqinjëve të tij
 ```
 
-Heuristika klasike për treewidth: çdo hap zgjedh kulmin më "të lirë". Koha `O(Σ grad(v)² + F log n)`
-(F = numri i skajeve fill), memoria `O(n + m + F)`.
+#### 4.4 Weighted greedy, varianti ynë (`src/algorithms/greedy.py`)
 
-#### 4.4 Weighted greedy — varianti ynë (`src/algorithms/greedy.py`)
-
-Pika e kulmit = `grada aktuale + α · grada origjinale`, me barazime të zgjidhura rastësisht. `α > 0` i shtyn
-"qendrat" e grafit origjinal më vonë, sepse ato mbledhin shumë skaje fill. Algoritmi provon me radhë disa α
-dhe barazime të ndryshme deri sa mbaron koha, dhe çdo renditje e shton kurbën e saj në arkiv. Kompleksiteti
-për një renditje është si te 4.3.
+**Ideja:** si 4.3, por pikët janë `fqinjët tani + α · fqinjët në fillim`. Kulmet që në fillim kishin shumë fqinj
+("qendrat") mbahen më gjatë, sepse ato mbledhin shumë vija të reja. Provojmë disa vlera `α` dhe barazime të
+rastit derisa mbaron koha, dhe mbajmë më të mirat.
 
 #### 4.5 Kufijtë e poshtëm (`src/torso/bounds.py`)
 
-- **Degeneracia:** fshi vazhdimisht kulmin me gradë minimale; grada më e madhe e parë. Në nëngrafin ku çdo kulm ka
-  gradë ≥ k, kulmi i parë që eliminohet ka ende ≥ k fqinjë, pra out-degree ≥ k për çdo rend.
-- **Minor-min-width:** njësoj, por kulmi bashkohet (kontraktohet) me fqinjin me gradë minimale. Kontraktimi jep
-  një minor, dhe treewidth nuk rritet te minorët.
+- **Degeneracia:** fshi vazhdimisht kulmin me më pak fqinj dhe mbaj mend numrin më të madh që pe. Arsyeja: në
+  grupin ku secili ka ≥ k fqinj, kushdo që largohet i pari nga ai grup ka ende ≥ k fqinj, për çdo radhë.
+- **Minor-min-width:** njësoj, por kulmi **bashkohet** me një fqinj në vend që të fshihet. Kjo jep kufi më të fortë.
 
-Kur gjerësia e gjetur për `t = 0` është e barabartë me kufirin, ajo pikë është **e vërtetuar optimale**.
+#### 4.6 Zgjedhja e 20 zgjidhjeve
 
-#### 4.6 Zgjedhja e ≤ 20 zgjidhjeve
+Nga të gjitha kompromiset, zgjedhim 20 herë atë që e rrit më shumë hipervëllimin.
 
-Nga arkivi zgjedhim me lakmi (greedy) pikën që shton më shumë hipervëllim, 20 herë.
+#### 4.7 Kompleksiteti: rasti më i mirë dhe më i keq
 
-### 5. Reduktimi i hapësirës / optimizimet
+`n` = kulme, `m` = skaje, `k = 500`, `R` = radhë të provuara brenda kohës, `I` = sa herë u përmirësua
+rezultati, `A` = sa kompromise ka arkivi (≤ n + 1), `F` = vija të shtuara.
 
-- Një simulim → `n` kompromise (vëzhgimi kyç më sipër), jo një.
-- Simulimi ndalon sapo një out-degree kalon 500 (renditja s'vlen më).
-- Vlerësuesi me bitset: shih 4.1.
-- Kufiri i poshtëm na tregon kur nuk ia vlen të kërkojmë më (grafi i madh: 499 = 499).
+| Algoritmi | Koha: më e mira | Koha: më e keqja | Memoria |
+|---|---|---|---|
+| Provo të gjitha radhët | `n! · (n+m) · n/64` | i njëjti | `n · n/64` |
+| Gjerësia: versioni i thjeshtë | `n + m` (pemë) | `n³` (klika të mëdha) | `n + m` … `n²` |
+| Gjerësia: versioni i shpejtë | `(n + m) · n/64` | **i njëjti** | `n · n/64` (≈ 0,7 MB për grafin e madh) |
+| Random search | `R ·` versioni i shpejtë | i njëjti | `n · n/64 + I · n` |
+| Min-degree greedy | `n log n` (pemë) | `n³` pa kufi, **`n · k²`** me kufirin 500 | `n + m + F` … `n²` |
+| Weighted greedy | `R ·` min-degree | `R ·` min-degree | si min-degree `+ I · n` |
+| Degeneracia | `(n + m) log n` | `(n + m) log n` | `n + m` |
+| Minor-min-width | `(n + m) log n` | `n² log n` | `n + m` |
+| Arkivi (shtimi i një radhe) | `n` | `n + A log A` | ruan radhën vetëm kur përmirëson |
+
+**Me fjalë:**
+
+- **Provo të gjitha:** `1357!` ka 3 664 shifra. E pamundur.
+- **Versioni i thjeshtë:** kur largohet kulmi me `d` fqinj, i lidh të gjithë me të gjithë, pra `d²` punë. Për
+  radhë të mirë `d` është i vogël; për radhë të keqe `d` arrin qindra, dhe puna shkon deri në `n³`.
+- **Versioni i shpejtë:** çdo hap është një OR mbi `n` bit (`n/64` fjalë kompjuteri), cilado qoftë radha. Prandaj
+  rasti më i mirë = rasti më i keq.
+- **Greedy:** kufiri 500 do të thotë që askush nuk largohet me mbi 500 fqinj, kështu çdo hap kushton të shumtën
+  500². Rasti më i keq bëhet linear në `n`.
+
+### 5. Optimizimet
+
+- Një llogaritje → `n` kompromise (truku i seksionit 4), jo një.
+- Llogaritja ndalon sapo një numër kalon 500.
+- Versioni me bitset (4.1).
+- Arkivi ruan vetëm radhët që përmirësojnë rezultatin.
+- Kufiri i poshtëm tregon kur s'ka më kuptim të kërkosh (grafi i madh: 499 = 499).
 
 ### 6. Metodologjia eksperimentale
 <!-- TODO (bashkë): kompjuteri, koha për algoritëm, seeds, metrikat. -->
 
 ### 7. Rezultatet
-<!-- The block below is filled automatically by `python tasks.py report`. Write your analysis after it. -->
+
+| Grafi | Random | Min-degree | Weighted greedy (yni) | Kufiri i poshtëm |
+|---|--:|--:|--:|--:|
+| I vogël: gjerësia (t = 0) | 67 | 20 | **19** | 5 |
+| I mesëm: gjerësia (t = 0) | asnjë e vlefshme | 285 | **276** | 41 |
+| I madh: gjerësia (t = 0) | asnjë e vlefshme | **499** | **499** | 499 → **optimale** |
+
+Tabela e plotë më poshtë mbushet automatikisht nga `python tasks.py report`.
+
 <!-- vsi:results:start -->
-_Generated by VSI on 2026-11-25 from `results/metrics.csv`._
+_Generated by VSI on 2026-11-26 from `results/metrics.csv`._
 
 | instance | algorithm | seconds | peak_mb | evaluated | pruned | pruned_pct | n | fitness | hypervolume_pct | width_full_graph | solutions |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -212,5 +271,5 @@ _Generated by VSI on 2026-11-25 from `results/metrics.csv`._
 ### Mjetet e përdorura
 - **VSI** (https://github.com/andikuqi/vsi, libraria ime): struktura fillestare, shkarkimi i të dhënave, matja
   (koha, memoria), ekzekutimi i eksperimenteve, grafikët dhe tabela automatike e rezultateve.
-- **Asistent AI (Claude Code):** ndihmë në shkrimin e kodit, të testeve dhe të aplikacionit.
+- **Asistent AI (Claude Code):** ndihmë në shkrimin e kodit, të testeve, të aplikacionit dhe të këtij README.
 - **Puna ime:** zgjedhja dhe kuptimi i algoritmeve, analiza, eksperimentet dhe përfundimet.

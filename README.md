@@ -66,8 +66,8 @@ Të tjera: `python tasks.py test` (testet), `python tasks.py run --budget 30` (e
 
 | Skeda | Çfarë tregon |
 |---|---|
-| **1 · Si funksionon (festa)** | Festa e mësipërme hap pas hapi, me butonin "Hapi tjetër". Çdo hap shpjegohet me një fjali. |
-| **2 · Grafet e vërteta** | Zgjidh grafin dhe algoritmin, shtyp Fillo. Tregon gjerësinë e gjetur dhe sa larg jemi nga më e mira e mundshme. |
+| **1 · Festa** | Festa e mësipërme si animacion: zgjidh radhën, shtyp ▶ Fillo. Kush largohet shkëlqen, vijat e reja "rriten", numri i tij del si kartë. |
+| **2 · Grafet e ESA** | Zgjidh grafin dhe algoritmin, shtyp ▶ Fillo. Numrat ndryshojnë live; çdo kulm shfaqet si shtyllë (lartësia = numri i tij). Vija e gjelbër `t` tërhiqet me maus për të parë torso-n. |
 | **3 · Krahasimi** | Të gjithë algoritmet në të gjitha grafet, në një tabelë. |
 | **4 · Kontrolli zyrtar** | Kontrollon zgjidhjet tona me programin **zyrtar** të ESA. |
 

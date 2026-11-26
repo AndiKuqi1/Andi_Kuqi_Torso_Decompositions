@@ -70,3 +70,11 @@ Append one entry per decision (agents: always do this when adding or changing an
   The README starts with the party explanation; technical terms are introduced only after it.
 - Why: the app and README must be understandable without knowing graph theory first, and easy to present.
 - Test: `test_party_example_from_the_readme` checks the numbers used in the README and the app.
+
+## 2026-11-26 — Dark theme and animations
+- What: dark theme (`theme.py`, also for Matplotlib). Tab 1 animates each step (glow → new edges grow →
+  the guest fades and his card pops up); a 60 fps loop redraws the canvas, colours fade with `theme.mix`.
+  Tab 2: three choices only (graph, algorithm, Start), fixed run time per algorithm, numbers that count
+  smoothly, and a bar chart of the out-degrees of the best order with a draggable threshold t.
+  `Archive` keeps the out-degrees of stored orders so the app can draw them while the algorithm runs.
+- Why: fewer options and a picture that moves make the idea visible without reading formulas.

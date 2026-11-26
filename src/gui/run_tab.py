@@ -1,40 +1,40 @@
-"""Tab 2 — the real ESA graphs: pick a graph and an algorithm, press Start, watch the result.
+"""Tab 2 — the real ESA graphs: pick a graph and an algorithm, press Start, watch it work.
 
-The algorithm runs in a background thread (so the window does not freeze); every 0.4 s the tab reads the
-meter and redraws. The lower bound ("nobody can do better than this") is computed in the background too.
+The algorithm runs in a background thread (the window does not freeze). ~30 times per second `_loop` reads
+the meter, moves the numbers smoothly towards their new values and redraws the bar chart:
+    one bar = one vertex in the order of elimination, its height = its out-degree ("number");
+    the green line t can be dragged: vertices left of it are "free", the rest is the torso;
+    width = the highest bar right of t.
+The lower bound ("nobody can do better") is computed in the background as soon as a graph is chosen.
 """
 
 from __future__ import annotations
 
+import math
 import random
 import threading
 import time
 import tkinter as tk
 from tkinter import ttk
 
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-from matplotlib.figure import Figure
-
 from algorithms import ALGORITHMS
 from gui import theme
+from gui.theme import ease, mix
 from run import score
 from torso.bounds import lower_bound
 from torso.graph import GRAPH_FILES
 from torso.problem import load_problem
 from vsi.measure import Meter
 
-GRAPH_LABELS = {"small-graph": "I vogël (easy.gr)", "medium-graph": "I mesëm (medium.gr)",
-                "large-graph": "I madh (hard.gr)"}
+GRAPH_LABELS = {"small-graph": "I vogël", "medium-graph": "I mesëm", "large-graph": "I madh"}
 
-ALGO_TEXT = {
-    "random_search": ("Rastësisht (pa strategji)",
-                      "Provon radhë krejt të rastit. Shërben vetëm për krahasim: tregon pse duhet një strategji."),
-    "min_degree": ("Greedy: më pak të njohur",
-                   "Çdo hap largon mysafirin që ka më pak të njohur në festë. Një radhë e vetme, shumë e shpejtë."),
-    "weighted_greedy": ("Greedy i peshuar (varianti ynë)",
-                        "Si greedy, por i mban më gjatë ata që në fillim kishin shumë të njohur. Provon shumë "
-                        "variante deri sa mbaron koha dhe mban më të mirat."),
+ALGO_TEXT = {   # key: (button text, one-line explanation, seconds to run)
+    "min_degree": ("Greedy", "Çdo hap largon kulmin me më pak fqinj. Një radhë e vetme, shumë e shpejtë.", 10),
+    "weighted_greedy": ("Greedy i peshuar (yni)", "Si greedy, por i mban më gjatë kulmet që në fillim kishin "
+                        "shumë fqinj. Provon shumë variante për 10 sekonda.", 10),
+    "random_search": ("Rastësisht", "Radhë krejt të rastit, për krahasim: tregon pse na duhet një strategji.", 5),
 }
+CANVAS_BG = "#0f1626"
 
 
 class LiveMeter(Meter):
@@ -44,6 +44,105 @@ class LiveMeter(Meter):
         super().__init__()
         self.stop = False
         self.front: list[tuple[int, int]] = []
+        self.best_degrees: list[int] = []
+
+
+class BarView(tk.Canvas):
+    """Out-degree of every position as a bar; draggable threshold t; animated when the data changes."""
+    LEFT, RIGHT, TOP, BOTTOM, BAR = 56, 24, 46, 40, 3
+
+    def __init__(self, master):
+        super().__init__(master, bg=CANVAS_BG, highlightthickness=0)
+        self.degrees: list[int] = []
+        self.bound = None
+        self.t = 0
+        self.cols, self.old_cols = [], []
+        self.changed_at = 0.0
+        self.first = True
+        self.waiting = False                  # algorithm running but nothing valid yet -> waiting wave
+        self.bind("<Button-1>", self._drag)
+        self.bind("<B1-Motion>", self._drag)
+        self.bind("<Configure>", lambda e: self._columns())
+
+    def set_degrees(self, degrees):
+        if degrees == self.degrees:
+            return
+        self.old_cols = self.cols if self.degrees else []
+        self.degrees = list(degrees)
+        self.t = min(self.t, max(len(degrees) - 1, 0))
+        self.first = not self.old_cols
+        self.changed_at = time.perf_counter()
+        self._columns()
+
+    def clear(self):
+        self.degrees, self.cols, self.old_cols, self.t = [], [], [], 0
+
+    def _columns(self):
+        """One value per bar on screen: the largest out-degree of the vertices that fall into that bar."""
+        n = len(self.degrees)
+        count = max(1, (self.winfo_width() - self.LEFT - self.RIGHT) // self.BAR)
+        self.cols = [max(self.degrees[c * n // count: max(c * n // count + 1, (c + 1) * n // count)])
+                     for c in range(count)] if n else []
+
+    def _drag(self, event):
+        if self.degrees:
+            plot_w = self.winfo_width() - self.LEFT - self.RIGHT
+            frac = (event.x - self.LEFT) / max(plot_w, 1)
+            self.t = max(0, min(len(self.degrees) - 1, int(frac * len(self.degrees))))
+
+    def draw(self, now):
+        self.delete("all")
+        w, h = self.winfo_width(), self.winfo_height()
+        if w < 100 or h < 100:
+            return
+        x0, x1, y0, y1 = self.LEFT, w - self.RIGHT, self.TOP, h - self.BOTTOM
+        if not self.cols:                                           # idle / waiting: a calm wave
+            colour = theme.ACCENT if self.waiting else theme.BORDER
+            for i, x in enumerate(range(x0, x1, self.BAR * 2)):
+                v = 0.5 + 0.5 * math.sin(now * 2.2 + i * 0.12)
+                self.create_line(x, y1, x, y1 - (y1 - y0) * (0.08 + 0.25 * v), fill=mix(CANVAS_BG, colour, 0.5),
+                                 width=self.BAR)
+            self.create_text(w / 2, y0 + 30, fill=theme.MUTED, font=(theme.FONT, 13),
+                             text="Po kërkon …" if self.waiting else "Zgjidh grafin dhe algoritmin, pastaj ▶ Fillo")
+            return
+
+        n = len(self.degrees)
+        top = max(max(self.degrees), self.bound or 0) * 1.15 or 1
+        ypix = lambda v: y1 - (y1 - y0) * v / top                    # noqa: E731  (value -> pixel)
+        xt = x0 + (x1 - x0) * self.t / n
+        self.create_rectangle(xt, y0 - 10, x1, y1, fill=mix(CANVAS_BG, theme.TORSO, 0.07), outline="")
+        for v in (0, top / 2, top / 1.15):                           # a few y-axis labels
+            self.create_text(x0 - 8, ypix(v), anchor="e", text=str(int(v)), fill=theme.MUTED, font=(theme.FONT, 9))
+            self.create_line(x0, ypix(v), x1, ypix(v), fill=theme.BORDER, dash=(2, 4))
+
+        since = now - self.changed_at
+        reveal = ease(since / 1.6) if self.first else 1.0            # first time: bars sweep in from the left
+        morph = ease(since / 0.5) if not self.first and len(self.old_cols) == len(self.cols) else 1.0
+        shown = int(len(self.cols) * reveal)
+        for c in range(shown):
+            v = self.cols[c] if morph >= 1 else self.old_cols[c] + (self.cols[c] - self.old_cols[c]) * morph
+            x = x0 + c * self.BAR + 1
+            in_torso = x >= xt
+            colour = mix(theme.ACCENT, theme.FILL_EDGE, v / top) if in_torso else mix(CANVAS_BG, theme.MUTED, 0.35)
+            self.create_line(x, y1, x, ypix(v), fill=colour, width=self.BAR - 1)
+
+        if reveal >= 1:
+            width = max(self.degrees[self.t:])
+            self.create_line(x0, ypix(width), x1, ypix(width), fill=theme.TORSO, width=2, dash=(8, 4))
+            self.create_text(x1 - 4, ypix(width) - 4, anchor="se", fill=theme.TORSO, font=(theme.FONT, 12, "bold"),
+                             text=f"gjerësia = {width}")
+            if self.bound:
+                self.create_line(x0, ypix(self.bound), x1, ypix(self.bound), fill=theme.CURRENT, dash=(3, 5))
+                self.create_text(x0 + 6, ypix(self.bound) + 4, anchor="nw", fill=theme.CURRENT,
+                                 font=(theme.FONT, 10), text=f"kufiri i poshtëm = {self.bound} (t = 0)")
+        pulse = 0.6 + 0.4 * math.sin(now * 4)                         # draggable threshold
+        self.create_line(xt, y0 - 10, xt, y1, fill=theme.TORSO, width=3)
+        self.create_oval(xt - 8, y0 - 18, xt + 8, y0 - 2, fill=mix(CANVAS_BG, theme.TORSO, pulse), outline="")
+        self.create_text(xt + 14, y0 - 10, anchor="w", fill=theme.TEXT, font=(theme.FONT, 11, "bold"),
+                         text=f"t = {self.t}   (torso: {n - self.t} kulme)")
+        self.create_text(x0, h - 14, anchor="w", fill=theme.MUTED, font=(theme.FONT, 10),
+                         text="Një shtyllë = një kulm sipas radhës; lartësia = numri i tij (out-degree).  "
+                              "Tërhiq vijën e gjelbër me maus.")
 
 
 class RunTab(ttk.Frame):
@@ -54,66 +153,59 @@ class RunTab(ttk.Frame):
         self.meter = None
         self.worker = None
         self.result = None
+        self.target = {}                   # stat -> value we are moving towards
+        self.shown = {}                    # stat -> value on screen now (moves smoothly)
+        self.flash = {}                    # stat -> time it last improved (green flash)
         self._build()
         self._graph_changed()
+        self._loop()
 
     # ------------------------------------------------------------------ layout
     def _build(self):
-        side = ttk.Frame(self, width=360)
+        side = ttk.Frame(self, width=330)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
-
-        box = theme.card(side, fill="x")
-        ttk.Label(box, text="1. Grafi", style="Title.TLabel").pack(anchor="w")
+        box = theme.card(side, fill="both", expand=True)
+        ttk.Label(box, text="Grafet e ESA", style="Title.TLabel", font=(theme.FONT, 20, "bold")).pack(anchor="w")
+        ttk.Label(box, style="CardMuted.TLabel", wraplength=290, justify="left", font=(theme.FONT, 11),
+                  text="Tre grafet e vërteta të konkursit. Zgjidh njërin dhe një algoritëm.").pack(anchor="w",
+                                                                                                pady=(4, 12))
+        ttk.Label(box, text="1. Grafi", style="Card.TLabel", font=(theme.FONT, 11, "bold")).pack(anchor="w")
         self.graph_var = tk.StringVar(value="small-graph")
         for pid, label in GRAPH_LABELS.items():
-            ttk.Radiobutton(box, text=label, value=pid, variable=self.graph_var, style="Card.TRadiobutton",
-                            command=self._graph_changed).pack(anchor="w")
+            ttk.Radiobutton(box, text=label, value=pid, variable=self.graph_var, style="Chip.Toolbutton",
+                            command=self._graph_changed).pack(fill="x", pady=2)
         self.graph_info = ttk.Label(box, style="CardMuted.TLabel")
-        self.graph_info.pack(anchor="w", pady=(4, 0))
+        self.graph_info.pack(anchor="w", pady=(2, 12))
 
-        box = theme.card(side, fill="x", pady=(10, 0))
-        ttk.Label(box, text="2. Algoritmi", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(box, text="2. Algoritmi", style="Card.TLabel", font=(theme.FONT, 11, "bold")).pack(anchor="w")
         self.algo_var = tk.StringVar(value="min_degree")
-        for key, (label, _) in ALGO_TEXT.items():
-            ttk.Radiobutton(box, text=label, value=key, variable=self.algo_var, style="Card.TRadiobutton",
-                            command=self._algo_changed).pack(anchor="w")
-        self.algo_desc = ttk.Label(box, style="CardMuted.TLabel", wraplength=330, justify="left")
-        self.algo_desc.pack(anchor="w", pady=(4, 0))
-        row = ttk.Frame(box, style="Inner.TFrame")
-        row.pack(fill="x", pady=(8, 0))
-        self.start_btn = ttk.Button(row, text="▶ Fillo", style="Accent.TButton", command=self.start)
-        self.start_btn.pack(side="left")
-        self.stop_btn = ttk.Button(row, text="■ Ndalo", command=self.stop, state="disabled")
-        self.stop_btn.pack(side="left", padx=6)
-        ttk.Label(row, text="sekonda:", style="Card.TLabel").pack(side="left", padx=(6, 2))
-        self.budget = tk.IntVar(value=10)
-        ttk.Spinbox(row, from_=1, to=600, textvariable=self.budget, width=5).pack(side="left")
+        for key, (label, _, _) in ALGO_TEXT.items():
+            ttk.Radiobutton(box, text=label, value=key, variable=self.algo_var, style="Chip.Toolbutton",
+                            command=self._algo_changed).pack(fill="x", pady=2)
+        self.algo_desc = ttk.Label(box, style="CardMuted.TLabel", wraplength=290, justify="left")
+        self.algo_desc.pack(anchor="w", pady=(2, 14))
+
+        self.start_btn = ttk.Button(box, text="▶  Fillo", style="Accent.TButton", command=self._start_or_stop)
+        self.start_btn.pack(fill="x")
         self.progress = ttk.Progressbar(box, mode="determinate", maximum=100)
         self.progress.pack(fill="x", pady=(8, 0))
+        self.message = ttk.Label(box, style="Card.TLabel", wraplength=290, justify="left", font=(theme.FONT, 11))
+        self.message.pack(anchor="w", pady=(10, 0))
 
-        box = theme.card(side, fill="x", pady=(10, 0))
-        ttk.Label(box, text="3. Rezultati", style="Title.TLabel").pack(anchor="w")
-        grid = ttk.Frame(box, style="Inner.TFrame")
-        grid.pack(fill="x", pady=(4, 0))
-        grid.columnconfigure(1, weight=1)
-        self.stats = {}
-        rows = (("width", "Gjerësia për gjithë grafin"), ("bound", "Askush s'bën më mirë se"),
-                ("hv", "Cilësia (hipervëllimi)"), ("orders", "Radhë të provuara"))
-        for i, (key, label) in enumerate(rows):
-            ttk.Label(grid, text=label, style="CardMuted.TLabel").grid(row=i, column=0, sticky="w", pady=1)
-            self.stats[key] = ttk.Label(grid, text="–", style="Card.TLabel", font=(theme.FONT, 11, "bold"))
-            self.stats[key].grid(row=i, column=1, sticky="e", pady=1)
-        self.message = ttk.Label(side, style="Muted.TLabel", wraplength=340, justify="left",
-                                 font=(theme.FONT, 11))
-        self.message.pack(anchor="w", pady=(8, 0))
-
-        right = theme.card(self, side="left", fill="both", expand=True, padx=(12, 0))
-        self.fig = Figure(figsize=(8, 6), dpi=100, facecolor=theme.PANEL)
-        self.ax = self.fig.add_subplot(1, 1, 1)
-        self.fig.subplots_adjust(left=0.09, right=0.97, top=0.9, bottom=0.11)
-        self.plot = FigureCanvasTkAgg(self.fig, master=right)
-        self.plot.get_tk_widget().pack(fill="both", expand=True)
+        right = ttk.Frame(self)
+        right.pack(side="left", fill="both", expand=True, padx=(12, 0))
+        stats = ttk.Frame(right)
+        stats.pack(fill="x")
+        self.stat_labels = {}
+        for i, (key, title) in enumerate((("width", "GJERËSIA (t = 0)"), ("bound", "S'BËHET MË MIRË SE"),
+                                          ("orders", "RADHË TË PROVUARA"), ("hv", "CILËSIA (HIPERVËLLIMI)"))):
+            card = theme.card(stats, side="left", fill="x", expand=True, padx=(0 if i == 0 else 10, 0))
+            ttk.Label(card, text=title, style="CardMuted.TLabel", font=(theme.FONT, 9, "bold")).pack(anchor="w")
+            self.stat_labels[key] = ttk.Label(card, text="–", style="Card.TLabel", font=(theme.FONT, 24, "bold"))
+            self.stat_labels[key].pack(anchor="w")
+        self.bars = BarView(right)
+        self.bars.pack(fill="both", expand=True, pady=(12, 0))
         self._algo_changed()
 
     # ------------------------------------------------------------------ graph + lower bound
@@ -131,38 +223,47 @@ class RunTab(ttk.Frame):
         except FileNotFoundError as exc:
             self.graph_info.configure(text=str(exc))
             return
-        self.graph_info.configure(text=f"{p.n} kulme (mysafirë) · {p.m} skaje (njohje)")
-        for key in ("width", "hv", "orders"):
-            self.stats[key].configure(text="–")
+        self.graph_info.configure(text=f"{p.n} kulme · {p.m} skaje")
+        self.bars.clear()
         self.message.configure(text="")
-        self._draw([])
+        for key in ("width", "orders", "hv"):
+            self._set(key, "–")
         if pid in self.bounds:
-            self.stats["bound"].configure(text=str(self.bounds[pid]))
+            self._set("bound", self.bounds[pid])
         else:                                             # compute it once, without freezing the window
-            self.stats["bound"].configure(text="duke llogaritur …")
+            self._set("bound", "…")
             threading.Thread(target=lambda: self.bounds.setdefault(pid, lower_bound(p.adj)), daemon=True).start()
-            self.after(300, self._wait_bound, pid)
-
-    def _wait_bound(self, pid):
-        if pid not in self.bounds:
-            self.after(300, self._wait_bound, pid)
-        elif pid == self.graph_var.get():
-            self.stats["bound"].configure(text=str(self.bounds[pid]))
+        self.bars.bound = self.bounds.get(pid)
 
     def _algo_changed(self):
         self.algo_desc.configure(text=ALGO_TEXT[self.algo_var.get()][1])
 
+    def _set(self, key, value):
+        """Set the target of a stat; numbers then move there smoothly in `_loop`."""
+        old = self.target.get(key)
+        if isinstance(value, (int, float)) and isinstance(old, (int, float)) and key == "width" and value < old:
+            self.flash[key] = time.perf_counter()        # width improved: flash green
+        self.target[key] = value
+        if not isinstance(value, (int, float)) or not isinstance(self.shown.get(key), (int, float)):
+            self.shown[key] = value
+
     # ------------------------------------------------------------------ running
-    def start(self):
+    def _start_or_stop(self):
+        if self.worker and self.worker.is_alive():
+            self.meter.stop = True
+            return
         pid, name = self.graph_var.get(), self.algo_var.get()
         problem = self._problem(pid)
         self.meter = LiveMeter()
         self.result, self.error = None, None
-        self.budget_s = float(self.budget.get())
+        self.budget_s = ALGO_TEXT[name][2]
         self.started = time.perf_counter()
-        self.start_btn.configure(state="disabled")
-        self.stop_btn.configure(state="normal")
+        self.start_btn.configure(text="■  Ndalo")
         self.message.configure(text="Po punon …", foreground=theme.MUTED)
+        self.bars.clear()
+        self.bars.waiting = True
+        for key in ("width", "orders", "hv"):
+            self._set(key, "–")
 
         def work():
             try:
@@ -173,83 +274,75 @@ class RunTab(ttk.Frame):
 
         self.worker = threading.Thread(target=work, daemon=True)
         self.worker.start()
-        self.after(200, self._poll)
 
-    def stop(self):
-        if self.meter:
-            self.meter.stop = True
+    def _loop(self):
+        if self.winfo_ismapped():
+            now = time.perf_counter()
+            pid = self.graph_var.get()
+            if pid in self.bounds and self.target.get("bound") == "…":
+                self._set("bound", self.bounds[pid])
+                self.bars.bound = self.bounds[pid]
+            if self.worker is not None:
+                self._read_meter(now)
+            self._animate_stats(now)
+            self.bars.draw(now)
+        self.after(33, self._loop)
 
-    def _poll(self):
+    def _read_meter(self, now):
         m = self.meter
-        elapsed = time.perf_counter() - self.started
-        self.progress["value"] = min(100, 100 * elapsed / max(self.budget_s, 1e-9))
-        self.stats["orders"].configure(text=str(m.evaluated))
+        self.progress["value"] = min(100, 100 * (now - self.started) / self.budget_s)
+        self._set("orders", m.evaluated)
+        if m.history:
+            self._set("hv", m.history[-1][2])
         widths = [w for w, t in m.front if t == 0]
         if widths:
-            self.stats["width"].configure(text=str(min(widths)))
-        self._draw(list(m.front))
-        if self.worker.is_alive():
-            self.after(400, self._poll)
-        else:
+            self._set("width", min(widths))
+        if m.best_degrees:
+            self.bars.waiting = False
+            self.bars.set_degrees(m.best_degrees)
+        if not self.worker.is_alive():
+            self.worker = None
             self._finished()
 
+    def _animate_stats(self, now):
+        for key, label in self.stat_labels.items():
+            target, shown = self.target.get(key, "–"), self.shown.get(key, "–")
+            if isinstance(target, (int, float)) and isinstance(shown, (int, float)):
+                shown += (target - shown) * 0.2
+                if abs(target - shown) < 0.01:
+                    shown = target
+                self.shown[key] = shown
+                text = f"{shown:.2f} %" if key == "hv" else f"{round(shown):,}".replace(",", " ")
+            else:
+                text = str(target)
+            colour = mix(theme.TORSO, theme.TEXT, (now - self.flash.get(key, -9)) / 1.0)
+            label.configure(text=text, foreground=colour)
+
     def _finished(self):
-        self.start_btn.configure(state="normal")
-        self.stop_btn.configure(state="disabled")
+        self.start_btn.configure(text="▶  Fillo")
         self.progress["value"] = 100
+        self.bars.waiting = False
         if self.error:
             self.message.configure(text=f"⚠ Gabim: {self.error}", foreground=theme.FILL_EDGE)
             return
         pid, name, vectors = self.result
         row = score(pid, self._problem(pid), {"algorithm": name, "vectors": vectors})   # re-scores + saves
-        self.stats["hv"].configure(text=f"{row['hypervolume_pct']:.2f} %")
-        self._draw(row["_front"])
+        self._set("hv", row["hypervolume_pct"])
         width = row["width_full_graph"]
         if width is None:
-            self.stats["width"].configure(text="asnjë")
+            self._set("width", "asnjë")
             self.message.configure(foreground=theme.FILL_EDGE, text=(
                 "Asnjë radhë e rastit nuk mbeti nën kufirin 500 → asnjë zgjidhje e vlefshme. "
                 "Prandaj na duhet një strategji si greedy."))
             return
-        self.stats["width"].configure(text=str(width))
+        self._set("width", width)
         bound = self.bounds.get(pid)
         if bound == width:
-            text, colour = (f"✔ Gjetëm gjerësinë {width}, dhe askush nuk mund të bëjë më mirë se {bound}. "
-                            "Pra kjo është zgjidhja OPTIMALE për gjithë grafin."), theme.TORSO
+            text, colour = (f"✔ Gjerësia {width} = kufiri i poshtëm {bound}. Askush nuk mund të bëjë më mirë: "
+                            "kjo zgjidhje është OPTIMALE."), theme.TORSO
         elif bound is not None:
-            text, colour = (f"Gjetëm gjerësinë {width}. Më e mira e mundshme është diku mes {bound} dhe "
-                            f"{width}."), theme.TEXT
+            text, colour = f"Gjetëm gjerësinë {width}. Më e mira e mundshme është diku mes {bound} dhe {width}.", \
+                theme.TEXT
         else:
             text, colour = f"Gjetëm gjerësinë {width}.", theme.TEXT
-        self.message.configure(text=text + f"\nU ruajt: results/submission_{pid}_{name}.json", foreground=colour)
-
-    # ------------------------------------------------------------------ plot
-    def _draw(self, front):
-        pid = self.graph_var.get()
-        n = self.problems[pid].n if pid in self.problems else 1
-        ax = self.ax
-        ax.clear()
-        if front:
-            self.staircase(ax, front, n, theme.SERIES[0], ALGO_TEXT[self.algo_var.get()][0], alpha=1)
-        ax.set_title("Sa më shumë kulme numërojmë (djathtas), aq më e madhe del gjerësia", fontsize=11)
-        self.label_front_axes(ax)
-        self.plot.draw_idle()
-
-    @staticmethod
-    def label_front_axes(ax):
-        # log scale: most trade-offs are small torsos, the full graph (t = 0) is far to the right
-        ax.set_xscale("log")
-        ax.set_xlabel("sa kulme numërohen (madhësia e torsos n − t, shkallë log)")
-        ax.set_ylabel("gjerësia (më pak = më mirë)")
-        ax.grid(alpha=0.3, which="both")
-
-    @staticmethod
-    def staircase(ax, points, n, colour, label, alpha):
-        """Draw (width, t) points as the staircase 'torso size -> smallest width found'."""
-        pts = sorted((n - t, w) for w, t in points)          # (size, width)
-        if not pts:
-            return
-        xs, ys = zip(*pts)
-        # a torso of size in (s_i, s_i+1] needs width w_i+1  ->  "pre" steps
-        ax.step(xs, ys, where="pre", color=colour, alpha=alpha, lw=2, label=label)
-        ax.scatter(xs, ys, color=colour, alpha=alpha, s=14, zorder=3)
+        self.message.configure(text=text, foreground=colour)

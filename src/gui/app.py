@@ -44,7 +44,7 @@ def create_window() -> tuple[tk.Tk, ttk.Notebook]:
 
     tabs = ttk.Notebook(root)
     tabs.pack(fill="both", expand=True, padx=8, pady=8)
-    for cls, title in ((DemoTab, "1 · Si funksionon (festa)"), (RunTab, "2 · Grafet e vërteta"),
+    for cls, title in ((DemoTab, "1 · Festa"), (RunTab, "2 · Grafet e ESA"),
                        (CompareTab, "3 · Krahasimi"), (VerifyTab, "4 · Kontrolli zyrtar")):
         tabs.add(cls(tabs), text=title)
     return root, tabs

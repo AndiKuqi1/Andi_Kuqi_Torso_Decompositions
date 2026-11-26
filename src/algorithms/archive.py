@@ -16,6 +16,7 @@ class Archive:
     def __init__(self, n: int):
         self.n = n
         self.orders: list[list[int]] = []                    # orders we keep (items refer to them by index)
+        self.degrees: list[list[int]] = []                   # out-degrees of each kept order (for the app)
         self.items: list[tuple[tuple[int, int], int]] = []   # ((width, t), index into self.orders)
 
     def add(self, order: list[int], degrees: list[int]) -> bool:
@@ -28,8 +29,13 @@ class Archive:
         if [p for p, _ in merged] == self.points():
             return False                                       # nothing new: keep the archive as it was
         self.orders.append(list(order))
+        self.degrees.append(list(degrees))
         self.items = merged
         return True
+
+    def best_degrees(self) -> list[int]:
+        """Out-degrees of the order behind the point with the biggest torso (smallest t)."""
+        return self.degrees[self.items[-1][1]] if self.items else []
 
     def points(self) -> list[tuple[int, int]]:
         return [p for p, _ in self.items]
@@ -46,6 +52,7 @@ class Archive:
 def improved(meter, archive: Archive) -> None:
     """Report progress: hypervolume for the convergence chart, the current front for the GUI."""
     meter.front = archive.points()
+    meter.best_degrees = archive.best_degrees()          # the app draws these as bars
     meter.record(archive.hypervolume_pct())
 
 

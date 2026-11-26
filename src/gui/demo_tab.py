@@ -1,262 +1,330 @@
-"""Tab 1 — "How it works": the party. Guests leave one by one; whoever leaves introduces the friends
-that are still at the party to each other. The picture, a plain sentence and a small table show each step.
+"""Tab 1 — "The party": the problem explained with an animation.
+
+Guests A..E leave one by one. Whoever leaves introduces the friends that are still at the party to each other
+(new red edges). His "number" (out-degree) = how many friends were still there. Width = the largest number.
+
+How the animation works: `_loop` runs ~60 times per second. It moves the state forward (`_update`) and
+redraws the whole canvas (`draw`). Each step lasts STEP_TIME seconds and has three phases (p = 0 … 1):
+    0.0 – 0.3   the leaving guest glows, the edges to his friends turn blue
+    0.3 – 0.7   the new edges "grow" from their middle
+    0.7 – 1.0   the guest fades out and his card (name + number) pops up at the bottom
+The logic (who has which friends, which edges are new) comes from `demo_model.play`, which is tested.
 """
 
 from __future__ import annotations
 
 import math
-import random
+import time
 import tkinter as tk
 from tkinter import ttk
 
 from algorithms.greedy import greedy_order
 from gui import theme
-from gui.demo_model import (EXAMPLE_ORDER, EXAMPLE_T, PARTY_BAD_ORDER, PARTY_GOOD_ORDER, PARTY_NAMES,
-                            example_graph, party_graph, play)
+from gui.demo_model import PARTY_BAD_ORDER, PARTY_GOOD_ORDER, PARTY_NAMES, party_graph, play
+from gui.theme import ease, ease_back, mix
 
-# Where the 5 party guests are drawn (fractions of the canvas), like the picture in the README.
-PARTY_XY = [(0.2, 0.2), (0.55, 0.2), (0.2, 0.75), (0.55, 0.75), (0.88, 0.45)]
+STEP_TIME = 1.8          # seconds per guest
+PAUSE = 0.5              # pause between two guests when playing
+INTRO_TIME = 1.2         # guests "fly in" when the tab opens or the order changes
+CANVAS_BG = "#0f1626"
 
-GRAPHS = ["Festa (5 mysafirë)", "Shembulli zyrtar i ESA (10 mysafirë)"]
+# Where the 5 guests are drawn (fractions of the graph area), like the picture in the README.
+PARTY_XY = [(0.12, 0.12), (0.5, 0.12), (0.12, 0.88), (0.5, 0.88), (0.88, 0.5)]
 
-
-def greedy(adj):
-    order, _ = greedy_order(adj, 0.0, cap=None)        # "always the one with the fewest friends left"
-    return order
-
-
-def random_order(adj):
-    return random.sample(range(len(adj)), len(adj))
-
-
-# For each graph: the orders the user can pick (name -> function that builds the order).
 ORDERS = {
-    GRAPHS[0]: {"A, B, C, D, E  (radhë e mirë)": lambda adj: PARTY_GOOD_ORDER,
-                "D largohet i pari  (radhë e keqe)": lambda adj: PARTY_BAD_ORDER,
-                "Greedy: largohet ai me më pak të njohur": greedy,
-                "Rastësisht": random_order},
-    GRAPHS[1]: {"Radha e shembullit zyrtar": lambda adj: EXAMPLE_ORDER,
-                "Greedy: largohet ai me më pak të njohur": greedy,
-                "Rastësisht": random_order},
+    "Radhë e mirë": lambda adj: PARTY_GOOD_ORDER,
+    "Radhë e keqe (D i pari)": lambda adj: PARTY_BAD_ORDER,
+    "Greedy (më pak të njohur)": lambda adj: greedy_order(adj, 0.0, cap=None)[0],
 }
 
 
 class DemoTab(ttk.Frame):
     def __init__(self, master):
         super().__init__(master, padding=12)
-        self.k = 0                         # how many guests have left so far
+        self.adj = party_graph()
+        self.stars = []
         self._build()
-        self._graph_changed()
+        self._order_changed()
+        self._loop()
 
     # ------------------------------------------------------------------ layout
     def _build(self):
-        left = theme.card(self, side="left", fill="both", expand=True)
-        self.canvas = tk.Canvas(left, bg=theme.PANEL, highlightthickness=0)
-        self.canvas.pack(fill="both", expand=True)
-        self.canvas.bind("<Configure>", lambda e: self.draw())
-        self._legend(left)
-        self.explain = ttk.Label(left, style="Card.TLabel", justify="left", font=(theme.FONT, 13))
-        self.explain.pack(fill="x", pady=(8, 0))
-        self.explain.bind("<Configure>", lambda e: self.explain.configure(wraplength=max(200, e.width - 10)))
+        self.canvas = tk.Canvas(self, bg=CANVAS_BG, highlightthickness=0)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.canvas.bind("<Configure>", lambda e: setattr(self, "stars", theme.stars(e.width, e.height)))
 
-        side = ttk.Frame(self, width=380)
+        side = ttk.Frame(self, width=330)
         side.pack(side="right", fill="y", padx=(12, 0))
         side.pack_propagate(False)
+        box = theme.card(side, fill="both", expand=True)
+        ttk.Label(box, text="Festa", style="Title.TLabel", font=(theme.FONT, 20, "bold")).pack(anchor="w")
+        ttk.Label(box, style="CardMuted.TLabel", wraplength=290, justify="left", font=(theme.FONT, 11),
+                  text="Mysafirët largohen një nga një. Kush largohet, i prezanton me njëri-tjetrin "
+                       "të njohurit e tij që janë ende në festë.").pack(anchor="w", pady=(4, 14))
 
-        box = theme.card(side, fill="x")
-        ttk.Label(box, text="1. Grafi", style="Title.TLabel").pack(anchor="w")
-        self.graph_var = tk.StringVar(value=GRAPHS[0])
-        for g in GRAPHS:
-            ttk.Radiobutton(box, text=g, value=g, variable=self.graph_var, style="Card.TRadiobutton",
-                            command=self._graph_changed).pack(anchor="w")
-        ttk.Label(box, text="2. Radha e largimit", style="Title.TLabel").pack(anchor="w", pady=(8, 0))
-        self.order_var = tk.StringVar()
-        self.order_box = ttk.Frame(box, style="Inner.TFrame")      # radio buttons, filled per graph
-        self.order_box.pack(fill="x")
-        self.order_label = ttk.Label(box, style="CardMuted.TLabel", wraplength=340)
-        self.order_label.pack(anchor="w", pady=(2, 0))
+        ttk.Label(box, text="Zgjidh radhën", style="Card.TLabel", font=(theme.FONT, 11, "bold")).pack(anchor="w")
+        self.order_var = tk.StringVar(value=next(iter(ORDERS)))
+        for name in ORDERS:
+            ttk.Radiobutton(box, text=name, value=name, variable=self.order_var, style="Chip.Toolbutton",
+                            command=self._order_changed).pack(fill="x", pady=2)
+        self.order_label = ttk.Label(box, style="CardMuted.TLabel", font=(theme.FONT, 12, "bold"))
+        self.order_label.pack(anchor="w", pady=(6, 14))
 
-        box = theme.card(side, fill="x", pady=(10, 0))
+        self.play_btn = ttk.Button(box, text="▶  Fillo", style="Accent.TButton", command=self.toggle_play)
+        self.play_btn.pack(fill="x")
         row = ttk.Frame(box, style="Inner.TFrame")
-        row.pack(fill="x")
-        ttk.Button(row, text="▶  Hapi tjetër", style="Accent.TButton",
-                   command=lambda: self.goto(self.k + 1)).pack(side="left", fill="x", expand=True)
-        ttk.Button(row, text="◀", width=3, command=lambda: self.goto(self.k - 1)).pack(side="left", padx=4)
-        ttk.Button(row, text="↺ Nga fillimi", command=lambda: self.goto(0)).pack(side="left")
-        row = ttk.Frame(box, style="Inner.TFrame")
-        row.pack(fill="x", pady=(10, 0))
-        ttk.Label(row, text="Mysafirët e parë që janë \"falas\" (t):", style="Card.TLabel").pack(side="left")
+        row.pack(fill="x", pady=(6, 0))
+        ttk.Button(row, text="⏭  Hapi tjetër", command=self.next_step).pack(side="left", fill="x", expand=True)
+        ttk.Button(row, text="↺  Rifillo", command=self.restart).pack(side="left", fill="x", expand=True,
+                                                                     padx=(6, 0))
+
+        ttk.Label(box, text="Mysafirë \"falas\" (t)", style="Card.TLabel",
+                  font=(theme.FONT, 11, "bold")).pack(anchor="w", pady=(14, 0))
+        ttk.Label(box, style="CardMuted.TLabel", wraplength=290, justify="left",
+                  text="Të parët t nuk numërohen. Të tjerët janë torso (me të gjelbër).").pack(anchor="w")
         self.t_var = tk.IntVar(value=0)
-        self.t_spin = ttk.Spinbox(row, from_=0, to=4, textvariable=self.t_var, width=4, command=self._refresh)
-        self.t_spin.pack(side="left", padx=6)
-        self.t_spin.bind("<KeyRelease>", lambda e: self._refresh())
+        row = ttk.Frame(box, style="Inner.TFrame")
+        row.pack(fill="x", pady=(6, 0))
+        for value in range(len(PARTY_NAMES)):                       # t = 0 … 4 as small toggle buttons
+            ttk.Radiobutton(row, text=str(value), value=value, variable=self.t_var, style="Chip.Toolbutton",
+                            command=self._t_changed).pack(side="left", fill="x", expand=True, padx=1)
 
-        box = theme.card(side, fill="both", expand=True, pady=(10, 0))
-        cols = (("step", "Hapi", 45), ("who", "Largohet", 70), ("friends", "Të njohurit në festë", 150),
-                ("count", "Numri", 60))
-        self.table = ttk.Treeview(box, columns=[c for c, _, _ in cols], show="headings", height=6)
-        for key, title, w in cols:
-            self.table.heading(key, text=title)
-            self.table.column(key, width=w, anchor="center", stretch=key == "friends")
-        self.table.tag_configure("now", background="#fde7cc")
-        self.table.tag_configure("free", foreground=theme.MUTED)
-        self.table.pack(fill="both", expand=True)
-        self.result = ttk.Label(box, style="Big.TLabel")
-        self.result.pack(anchor="w", pady=(8, 0))
-        self.result_note = ttk.Label(box, style="CardMuted.TLabel", wraplength=340, justify="left")
-        self.result_note.pack(anchor="w")
+        legend = ttk.Frame(box, style="Inner.TFrame")                # two columns, to save height
+        legend.pack(side="bottom", fill="x")
+        items = ((theme.CURRENT, "po largohet"), (theme.NEIGHBOUR, "të njohurit e tij"),
+                 (theme.FILL_EDGE, "njohje e re"), (theme.TORSO, "numërohet (torso)"))
+        for i, (colour, text) in enumerate(items):
+            cell = ttk.Frame(legend, style="Inner.TFrame")
+            cell.grid(row=i // 2, column=i % 2, sticky="w", padx=(0, 12))
+            dot = tk.Canvas(cell, width=14, height=14, bg=theme.PANEL, highlightthickness=0)
+            dot.create_oval(2, 2, 12, 12, fill=colour, outline=colour)
+            dot.pack(side="left")
+            ttk.Label(cell, text=text, style="CardMuted.TLabel").pack(side="left", padx=(4, 0))
 
-        self.bind_all("<Right>", lambda e: self._arrow(+1))
-        self.bind_all("<Left>", lambda e: self._arrow(-1))
+        self.bind_all("<Right>", lambda e: self.winfo_ismapped() and self.next_step())
+        self.bind_all("<space>", lambda e: self.winfo_ismapped() and self.toggle_play())
 
-    def _arrow(self, delta):
-        if self.winfo_ismapped():                       # arrow keys only work on this tab
-            self.goto(self.k + delta)
-
-    def _legend(self, parent):
-        bar = ttk.Frame(parent, style="Inner.TFrame", padding=(0, 6, 0, 0))
-        bar.pack(fill="x")
-        items = [(theme.CURRENT, "po largohet"), (theme.NEIGHBOUR, "të njohurit e tij në festë"),
-                 (theme.FILL_EDGE, "njohje e re (vijë e shtuar)"), (theme.TORSO, "numërohet (torso)"),
-                 (theme.VERTEX_DONE, "ka ikur")]
-        for colour, text in items:
-            c = tk.Canvas(bar, width=14, height=14, bg=theme.PANEL, highlightthickness=0)
-            c.create_oval(2, 2, 12, 12, fill=colour, outline=colour)
-            c.pack(side="left")
-            ttk.Label(bar, text=text, style="CardMuted.TLabel").pack(side="left", padx=(3, 14))
-
-    # ------------------------------------------------------------------ actions
-    def _graph_changed(self):
-        graph = self.graph_var.get()
-        self.adj = party_graph() if graph == GRAPHS[0] else example_graph()
-        for w in self.order_box.winfo_children():
-            w.destroy()
-        for name in ORDERS[graph]:
-            ttk.Radiobutton(self.order_box, text=name, value=name, variable=self.order_var,
-                            style="Card.TRadiobutton", command=self._order_changed).pack(anchor="w")
-        self.order_var.set(next(iter(ORDERS[graph])))
-        self.t_spin.configure(to=len(self.adj) - 1)
-        self.t_var.set(EXAMPLE_T if graph == GRAPHS[1] else 0)
-        self._order_changed()
-
+    # ------------------------------------------------------------------ state
     def _order_changed(self):
-        order = ORDERS[self.graph_var.get()][self.order_var.get()](self.adj)
+        order = ORDERS[self.order_var.get()](self.adj)
         self.game = play(self.adj, order)
-        self.order_label.configure(text="Radha: " + " → ".join(self.name(v) for v in order))
-        self.goto(0)
+        self.order_label.configure(text="  →  ".join(PARTY_NAMES[v] for v in order))
+        self.pos_of = {v: i for i, v in enumerate(order)}
+        self.created_by = {e: s.position for s in self.game.steps for e in s.fill}   # new edge -> its step
+        self.restart()
 
-    def goto(self, k):
-        self.k = max(0, min(self.game.n, k))
-        self._refresh()
+    def restart(self):
+        self.k = 0                    # guests that have already left
+        self.step_start = None        # time the current step started (None = no step running)
+        self.playing = False
+        self.next_at = None
+        self.finished_at = None
+        self.intro_start = time.perf_counter()
+        self.play_btn.configure(text="▶  Fillo")
+        self._say("Festa fillon. Një vijë do të thotë \"këta dy njihen\". Shtyp ▶ Fillo.")
 
-    def name(self, v) -> str:
-        return PARTY_NAMES[v] if self.graph_var.get() == GRAPHS[0] else str(v)
+    def toggle_play(self):
+        if self.k == self.game.n:
+            self.restart()
+        self.playing = not self.playing
+        self.play_btn.configure(text="⏸  Pauzë" if self.playing else "▶  Vazhdo")
+        if self.playing and self.step_start is None:
+            self._start_step()
+
+    def next_step(self):
+        if self.step_start is not None:               # a step is running: jump to its end
+            self.step_start = time.perf_counter() - STEP_TIME
+        elif self.k < self.game.n:
+            self._start_step()
+
+    def _start_step(self):
+        self.step_start = time.perf_counter()
+        self.next_at = None
+        self._say(self._sentence(self.game.steps[self.k]))
+
+    def _t_changed(self):
+        if self.finished_at:
+            self._say(self._final_sentence())
 
     def t(self) -> int:
-        try:
-            return max(0, min(self.game.n - 1, int(self.t_var.get())))
-        except (tk.TclError, ValueError):               # the box is empty while typing
-            return 0
+        return int(self.t_var.get())
 
-    # ------------------------------------------------------------------ text + table
-    def _refresh(self):
-        g, k, t = self.game, self.k, self.t()
-        self.explain.configure(text=self._sentence())
-        self.table.delete(*self.table.get_children())
-        for s in g.steps:
-            done = s.position < k
-            tags = ["now"] if s.position == k - 1 else []
-            if s.position < t:
-                tags.append("free")
-            count = (f"{s.degree}" + ("  (falas)" if s.position < t else "")) if done else ""
-            friends = ", ".join(self.name(u) for u in s.out_neighbours) or "askush"
-            self.table.insert("", "end", tags=tags, values=(s.position + 1, self.name(s.vertex) if done else "",
-                                                            friends if done else "", count))
-        if k == g.n:
-            self.result.configure(text=f"Gjerësia = {g.width(t)}")
-            self.result_note.configure(text="= numri më i madh në tabelë" +
-                                       (f", pa numëruar {t} të parët (falas)." if t else "."))
-        else:
-            self.result.configure(text="Gjerësia = ?")
-            self.result_note.configure(text="Shtyp \"Hapi tjetër\" derisa të ikin të gjithë.")
-        self.draw()
+    def _say(self, text):
+        self.sentence, self.sentence_start = text, time.perf_counter()
 
-    def _sentence(self) -> str:
-        g, k, t = self.game, self.k, self.t()
-        if k == 0:
-            return ("Festa fillon. Një vijë = këta dy njihen. Mysafirët do të largohen një nga një. "
-                    "Rregulli: kush largohet, i prezanton me njëri-tjetrin të gjithë të njohurit e tij që "
-                    "janë ende në festë. Shtyp \"▶ Hapi tjetër\".")
-        s = g.steps[k - 1]
-        who = self.name(s.vertex)
-        friends = ", ".join(self.name(u) for u in s.out_neighbours)
+    def _sentence(self, s) -> str:
+        who = PARTY_NAMES[s.vertex]
+        friends = ", ".join(PARTY_NAMES[u] for u in s.out_neighbours)
         if s.degree == 0:
-            text = f"{who} largohet. Nuk ka më asnjë të njohur në festë, pra numri i tij është 0."
-        else:
-            text = f"{who} largohet. Të njohurit e tij që janë ende në festë: {friends}  →  numri = {s.degree}. "
-            if s.fill:
-                new = ", ".join(f"{self.name(a)}–{self.name(b)}" for a, b in s.fill)
-                text += f"{who} i prezanton me njëri-tjetrin, prandaj shtohen vijat e reja: {new} (të kuqe)."
-            elif s.degree == 1:
-                text += "Ka vetëm një të njohur, s'ka kë të prezantojë."
-            else:
-                text += "Ata njihen tashmë me njëri-tjetrin, nuk shtohet asnjë vijë."
-        if s.position < t:
-            text += f"  ({who} është ndër {t} të parët: \"falas\", numri i tij nuk llogaritet.)"
-        if k == g.n:
-            text += f"\n\nTë gjithë ikën. Gjerësia = numri më i madh = {g.width(t)}. Provo një radhë tjetër dhe krahaso!"
-        return text
+            return f"{who} largohet. S'ka më asnjë të njohur në festë → numri i {who} është 0."
+        text = f"{who} largohet. Të njohurit e tij ende këtu: {friends} → numri = {s.degree}. "
+        if s.fill:
+            new = ", ".join(f"{PARTY_NAMES[a]}–{PARTY_NAMES[b]}" for a, b in s.fill)
+            return text + f"I prezanton me njëri-tjetrin: vija të reja {new}."
+        if s.degree == 1:
+            return text + "Vetëm një, s'ka kë të prezantojë."
+        return text + "Ata njihen tashmë, nuk shtohet asnjë vijë."
+
+    def _final_sentence(self) -> str:
+        t = self.t()
+        free = f" (pa {t} të parët, që janë falas)" if t else ""
+        return (f"Të gjithë ikën. Gjerësia = numri më i madh{free} = {self.game.width(t)}. "
+                "Provo një radhë tjetër dhe krahaso!")
+
+    def _update(self, now):
+        if self.step_start is not None and now - self.step_start >= STEP_TIME:
+            self.k += 1
+            self.step_start = None
+            if self.k == self.game.n:
+                self.finished_at, self.playing = now, False
+                self.play_btn.configure(text="↺  Edhe një herë")
+                self._say(self._final_sentence())
+            elif self.playing:
+                self.next_at = now + PAUSE
+        if self.playing and self.step_start is None and self.next_at and now >= self.next_at:
+            self._start_step()
+
+    def _loop(self):
+        if self.winfo_ismapped():
+            now = time.perf_counter()
+            self._update(now)
+            self.draw(now)
+        self.after(16, self._loop)
 
     # ------------------------------------------------------------------ drawing
-    def draw(self):
+    def draw(self, now):
         c = self.canvas
         c.delete("all")
         w, h = c.winfo_width(), c.winfo_height()
-        if w < 50 or h < 50:
+        if w < 100 or h < 100:
             return
+        for x, y, size, phase in self.stars:                            # twinkling background
+            c.create_oval(x, y, x + size, y + size, outline="",
+                          fill=mix(CANVAS_BG, "#9fb3d9", 0.25 + 0.25 * math.sin(now * 1.3 + phase)))
+
+        shown = self.sentence[:int(len(self.sentence) * min(1, (now - self.sentence_start) / 0.8)) + 1]
+        c.create_text(32, 26, anchor="nw", width=w - 64, text=shown, fill=theme.TEXT, font=(theme.FONT, 15))
+
         g, k, t = self.game, self.k, self.t()
-        pos_of = {v: i for i, v in enumerate(g.order)}
-        xy = self._xy(w, h)
-        r = 26 if g.n <= 5 else 20
-        current = g.steps[k - 1] if k > 0 else None
-        created = set(g.fill_until(k))                       # new edges made so far
-        new_now = set(current.fill) if current else set()
+        p = (now - self.step_start) / STEP_TIME if self.step_start is not None else None
+        current = g.steps[k] if p is not None else None
+        intro = now - self.intro_start
+        top, bottom = 120, h - 175
+        side = min(w - 160, (bottom - top) * 1.9)
+        left = (w - side) / 2
+        xy = {v: (left + fx * side, top + fy * (bottom - top)) for v, (fx, fy) in enumerate(PARTY_XY)}
+        edge_alpha = ease((intro - 0.6) / 0.5)
 
-        for u, v, is_new in g.all_edges():
-            if is_new and (u, v) not in created:
-                continue                                      # not introduced yet
-            left = min(pos_of[u], pos_of[v]) < k             # one of the two has left the party
-            colour, width_px = (theme.FILL_EDGE, 3) if is_new else (theme.EDGE, 2)
-            if left:
-                colour, width_px = ("#f3b3ae" if is_new else theme.EDGE_DONE), 1
-            if current and current.vertex in (u, v) and (v if u == current.vertex else u) in current.out_neighbours:
-                colour, width_px = theme.NEIGHBOUR, 3         # the guest who is leaving -> a friend still here
-            if (u, v) in new_now:
-                colour, width_px = theme.FILL_EDGE, 5
-            (x1, y1), (x2, y2) = xy[u], xy[v]
-            c.create_line(x1, y1, x2, y2, fill=colour, width=width_px)
+        for u, v, is_new in g.all_edges():                               # 1. edges
+            self._draw_edge(u, v, is_new, xy, k, p, current, edge_alpha)
+        for v in range(g.n):                                             # 2. guests
+            self._draw_guest(v, xy[v], k, p, current, t, intro, now)
+        self._draw_cards(w, h, k, p, t, now)                             # 3. cards + result
 
-        for v in range(g.n):
-            x, y = xy[v]
-            i = pos_of[v]
-            fill, outline, ow = theme.VERTEX, (theme.TORSO if i >= t else theme.EDGE), 3
-            if i < k:
-                fill = theme.VERTEX_DONE
-            if current and v in current.out_neighbours:
-                outline, ow = theme.NEIGHBOUR, 5
-            if current and v == current.vertex:
-                fill, outline = theme.CURRENT, theme.CURRENT
-            c.create_oval(x - r, y - r, x + r, y + r, fill=fill, outline=outline, width=ow)
-            c.create_text(x, y, text=self.name(v), font=(theme.FONT, 14, "bold"),
-                          fill=theme.MUTED if i < k - 1 else theme.TEXT)
-            if i < k:
-                c.create_text(x, y + r + 14, text=f"numri {g.steps[i].degree}", font=(theme.FONT, 10),
-                              fill=theme.MUTED)
+    def _draw_edge(self, u, v, is_new, xy, k, p, current, alpha):
+        c = self.canvas
+        (x1, y1), (x2, y2) = xy[u], xy[v]
+        made_at = self.created_by.get((u, v)) if is_new else None
+        if is_new and (made_at > k or (made_at == k and p is None)):
+            return                                                       # not introduced yet
+        gone = min(self.pos_of[u], self.pos_of[v]) < k                   # one of them already left
+        colour, width = (theme.FILL_EDGE, 3) if is_new else (theme.EDGE, 2)
+        if gone:
+            colour, width = (mix(theme.FILL_EDGE, CANVAS_BG, 0.75) if is_new else theme.EDGE_DONE), 1
+        if current is not None and current.vertex in (u, v) and (v if u == current.vertex else u) in \
+                current.out_neighbours:
+            colour, width = theme.NEIGHBOUR, 3                           # leaving guest -> a friend still here
+            if p > 0.7:
+                colour = mix(theme.NEIGHBOUR, theme.EDGE_DONE, ease((p - 0.7) / 0.3))
+        if made_at == k and p is not None:                               # this step's new edge: it grows
+            f = ease((p - 0.3) / 0.4)
+            if f <= 0:
+                return
+            mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+            x1, y1 = mx + (x1 - mx) * f, my + (y1 - my) * f
+            x2, y2 = mx + (x2 - mx) * f, my + (y2 - my) * f
+            c.create_line(x1, y1, x2, y2, fill=mix(CANVAS_BG, theme.FILL_EDGE, 0.35), width=12,
+                          capstyle="round")                              # soft glow under it
+            colour, width = theme.FILL_EDGE, 4
+        c.create_line(x1, y1, x2, y2, fill=mix(CANVAS_BG, colour, alpha), width=width, capstyle="round")
 
-    def _xy(self, w, h):
-        if self.graph_var.get() == GRAPHS[0]:
-            return {v: (fx * w, fy * h) for v, (fx, fy) in enumerate(PARTY_XY)}
-        n = self.game.n                                       # the ESA example: guests on a circle
-        cx, cy, rad = w / 2, h / 2, min(w, h) / 2 - 50
-        return {v: (cx + rad * math.cos(2 * math.pi * v / n - math.pi / 2),
-                    cy + rad * math.sin(2 * math.pi * v / n - math.pi / 2)) for v in range(n)}
+    def _draw_guest(self, v, xy, k, p, current, t, intro, now):
+        c = self.canvas
+        x, y = xy
+        i = self.pos_of[v]
+        r = 30 * ease_back((intro - 0.12 * v) / 0.5)                     # fly-in at the start
+        if r <= 1:
+            return
+        fill, outline, ow, label = theme.VERTEX, (theme.TORSO if i >= t else theme.EDGE), 3, theme.TEXT
+        if i < k:                                                        # already left
+            fill, outline, r, label = theme.VERTEX_DONE, theme.EDGE_DONE, r * 0.8, theme.MUTED
+        elif current is not None and i == k:                             # leaving now
+            glow = 8 + 4 * math.sin(now * 9)
+            if p < 0.75:
+                c.create_oval(x - r - glow, y - r - glow, x + r + glow, y + r + glow,
+                              outline=mix(CANVAS_BG, theme.CURRENT, 0.6), width=3)
+            f = ease((p - 0.7) / 0.3)
+            fill, outline = mix(theme.CURRENT, theme.VERTEX_DONE, f), mix(theme.CURRENT, theme.EDGE_DONE, f)
+            r *= 1 - 0.2 * f
+            label = mix("#1a1a1a", theme.MUTED, f)
+        elif current is not None and v in current.out_neighbours:        # a friend of the leaving guest
+            outline, ow = theme.NEIGHBOUR, 4 + 2 * math.sin(now * 9)
+        c.create_oval(x - r, y - r, x + r, y + r, fill=fill, outline=outline, width=ow)
+        c.create_text(x, y, text=PARTY_NAMES[v], fill=label, font=(theme.FONT, max(8, int(r * 0.6)), "bold"))
+        if i < k or (current is not None and i == k and p > 0.7):
+            c.create_text(x, y + r + 16, text=f"numri {self.game.steps[i].degree}", fill=theme.MUTED,
+                          font=(theme.FONT, 11))
+
+    def _draw_cards(self, w, h, k, p, t, now):
+        c = self.canvas
+        g = self.game
+        cw, ch, gap = 82, 92, 14
+        y0 = h - 140
+        c.create_text(32, y0 - 14, anchor="w", text="Kush u largua dhe numri i tij:", fill=theme.MUTED,
+                      font=(theme.FONT, 11))
+        width_now = g.width(t)
+        for j, s in enumerate(g.steps):
+            x0 = 32 + j * (cw + gap)
+            if j < k:
+                scale = 1.0
+            elif j == k and p is not None and p > 0.7:
+                scale = ease_back((p - 0.7) / 0.3)
+            else:                                                        # empty slot
+                self._round_rect(x0, y0, x0 + cw, y0 + ch, 14, fill="", outline=theme.BORDER, dash=(4, 4))
+                continue
+            free = j < t
+            mx, my = x0 + cw / 2, y0 + ch / 2
+            hw, hh = cw / 2 * scale, ch / 2 * scale
+            best = self.finished_at and not free and s.degree == width_now
+            if best:                                                     # the card that decides the width
+                pulse = 0.5 + 0.5 * math.sin(now * 4)
+                self._round_rect(mx - hw - 5, my - hh - 5, mx + hw + 5, my + hh + 5, 18, fill="",
+                                 outline=mix(CANVAS_BG, theme.TORSO, 0.5 + 0.5 * pulse), width=3)
+            self._round_rect(mx - hw, my - hh, mx + hw, my + hh, 14,
+                             fill=mix(theme.PANEL_2, CANVAS_BG, 0.5) if free else theme.PANEL_2,
+                             outline=theme.TORSO if not free else theme.BORDER, width=2)
+            if scale > 0.3:
+                c.create_text(mx, my - 22 * scale, text=PARTY_NAMES[s.vertex], fill=theme.MUTED,
+                              font=(theme.FONT, max(6, int(12 * scale)), "bold"))
+                c.create_text(mx, my + 10 * scale, text=str(s.degree),
+                              fill=theme.MUTED if free else theme.TEXT,
+                              font=(theme.FONT, max(6, int(26 * scale)), "bold"))
+                if free:
+                    c.create_text(mx, my + 36 * scale, text="falas", fill=theme.MUTED,
+                                  font=(theme.FONT, max(6, int(9 * scale))))
+
+        rx = 32 + g.n * (cw + gap) + 30                                  # the result, right of the cards
+        c.create_text(rx, y0 + 8, anchor="nw", text="GJERËSIA", fill=theme.MUTED, font=(theme.FONT, 11, "bold"))
+        if self.finished_at:
+            pop = ease_back((now - self.finished_at) / 0.6)
+            c.create_text(rx, y0 + 30, anchor="nw", text=str(width_now), fill=theme.TORSO,
+                          font=(theme.FONT, max(6, int(48 * pop)), "bold"))
+            c.create_text(rx + 70, y0 + 52, anchor="nw", text="= numri më i madh\n   i kartave të gjelbra",
+                          fill=theme.MUTED, font=(theme.FONT, 11))
+        else:
+            c.create_text(rx, y0 + 30, anchor="nw", text="?", fill=theme.MUTED, font=(theme.FONT, 48, "bold"))
+
+    def _round_rect(self, x1, y1, x2, y2, r, **kw):
+        pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2, x2 - r, y2, x1 + r, y2,
+               x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
+        return self.canvas.create_polygon(pts, smooth=True, **kw)

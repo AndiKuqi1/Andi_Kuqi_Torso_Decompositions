@@ -15,12 +15,22 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
 from gui import theme
-from gui.run_tab import GRAPH_LABELS, RunTab
+from gui.run_tab import GRAPH_LABELS
 
 RESULTS = Path("results")
-COLUMNS = [("instance", "Grafi", 95), ("algorithm", "Algoritmi", 120), ("hypervolume_pct", "HV %", 70),
+COLUMNS = [("instance", "Grafi", 110), ("algorithm", "Algoritmi", 120), ("hypervolume_pct", "HV %", 70),
            ("width_full_graph", "Gjerësia t=0", 85), ("evaluated", "Rende", 55), ("seconds", "Koha s", 60),
            ("peak_mb", "Mem. MB", 65)]
+
+
+def staircase(ax, points, n, colour, label):
+    """Draw (width, t) points as the staircase 'torso size -> smallest width found'."""
+    pts = sorted((n - t, w) for w, t in points)          # (size, width)
+    if not pts:
+        return
+    xs, ys = zip(*pts)
+    ax.step(xs, ys, where="pre", color=colour, lw=2, label=label)   # size in (s_i, s_i+1] needs width w_i+1
+    ax.scatter(xs, ys, color=colour, s=14, zorder=3)
 
 
 class CompareTab(ttk.Frame):
@@ -60,8 +70,8 @@ class CompareTab(ttk.Frame):
         row = ttk.Frame(right, style="Inner.TFrame")
         row.pack(fill="x")
         for pid, label in GRAPH_LABELS.items():
-            ttk.Radiobutton(row, text=label, value=pid, variable=self.graph_var, style="Card.TRadiobutton",
-                            command=self.draw).pack(side="left", padx=(0, 10))
+            ttk.Radiobutton(row, text=label, value=pid, variable=self.graph_var, style="Chip.Toolbutton",
+                            command=self.draw).pack(side="left", padx=(0, 6))
         self.fig = Figure(figsize=(6, 4), dpi=100, facecolor=theme.PANEL)
         self.ax = self.fig.add_subplot(1, 1, 1)
         self.fig.subplots_adjust(left=0.1, right=0.97, top=0.92, bottom=0.12)
@@ -103,11 +113,13 @@ class CompareTab(ttk.Frame):
             inst, algo = key.split("/", 1)
             if inst != pid or not pts:
                 continue
-            RunTab.staircase(ax, [(p["f1"], p["f2"]) for p in pts], n, theme.SERIES[i % len(theme.SERIES)],
-                             algo, alpha=0.9)
+            staircase(ax, [(p["f1"], p["f2"]) for p in pts], n, theme.SERIES[i % len(theme.SERIES)], algo)
             i += 1
-        ax.set_title(f"Fronti Pareto i dorëzuar — {GRAPH_LABELS[pid]}", fontsize=11)
-        RunTab.label_front_axes(ax)
+        ax.set_title(f"Kompromiset e dorëzuara — grafi {GRAPH_LABELS[pid].lower()}", fontsize=11)
+        ax.set_xscale("log")      # most trade-offs are small torsos; the full graph (t = 0) is far right
+        ax.set_xlabel("sa kulme numërohen (madhësia e torsos n − t, shkallë log)")
+        ax.set_ylabel("gjerësia (më pak = më mirë)")
+        ax.grid(alpha=0.3, which="both")
         if i:
             ax.legend(fontsize=9, loc="upper left")
         self.canvas.draw_idle()

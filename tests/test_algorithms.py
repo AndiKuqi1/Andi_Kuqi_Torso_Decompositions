@@ -58,6 +58,7 @@ def test_archive_stores_only_orders_that_improve_the_front():
     assert len(archive.orders) == 1
     assert archive.add([1, 0, 2, 3], [1, 1, 1, 0])          # better width at t = 0: stored
     assert archive.points() == [(0, 3), (1, 0)]
+    assert archive.best_degrees() == [1, 1, 1, 0]           # the order behind t = 0
     for vector in archive.best_vectors():                    # every vector points to a stored order
         assert vector[:-1] in archive.orders
 

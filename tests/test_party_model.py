@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from gui.demo_model import (EXAMPLE_ORDER, EXAMPLE_T, PARTY_BAD_ORDER, PARTY_GOOD_ORDER, example_graph,
+from gui.party_model import (EXAMPLE_ORDER, EXAMPLE_T, PARTY_BAD_ORDER, PARTY_GOOD_ORDER, example_graph,
                             grid_graph, party_graph, play, random_demo_graph)
 from torso.evaluator import elimination_degrees_reference, fitness
 

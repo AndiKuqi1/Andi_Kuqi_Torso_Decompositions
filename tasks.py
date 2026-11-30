@@ -52,8 +52,13 @@ def run(args):
 
 
 def plots(_):
+    """Only the charts that mean something for this problem (the library can draw many more)."""
     from vsi import plots as p
-    p.main()
+    for old in p.RESULTS.glob("*.png"):
+        old.unlink()
+    outs = [p.metric_bars("hypervolume_pct"), p.scaling("seconds"), *p.pareto_fronts()]
+    for path in outs:
+        print(path)
 
 
 def report(_):

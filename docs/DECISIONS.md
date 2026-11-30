@@ -78,3 +78,13 @@ Append one entry per decision (agents: always do this when adding or changing an
   smoothly, and a bar chart of the out-degrees of the best order with a draggable threshold t.
   `Archive` keeps the out-degrees of stored orders so the app can draw them while the algorithm runs.
 - Why: fewer options and a picture that moves make the idea visible without reading formulas.
+
+## 2026-11-30 — Two tabs, slower animations, cleaner layout, study guide
+- What: the app has two tabs only: "Festa" (`gui/party_tab.py`) and "Grafet e ESA" (`gui/graphs_tab.py`).
+  The comparison and the official ESA check moved to the bottom of tab 2 (one line + one button), so
+  `compare_tab.py` and `verify_tab.py` were removed. Animations are about twice as slow (3.5 s per guest).
+  `demo_model.py` was renamed `party_model.py`. Unused `docs/images/` was removed, and `tasks.py plots`
+  draws only the meaningful charts (hypervolume, time, Pareto fronts).
+  New: `docs/Udhezuesi_Torso.pdf`, a 16-page study guide in Albanian (problem, algorithms, complexity
+  best/worst time and space with reasons, likely questions with answers).
+- Why: fewer screens and options are easier to present; the guide is for preparing the defence.

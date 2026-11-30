@@ -8,7 +8,7 @@ redraws the whole canvas (`draw`). Each step lasts STEP_TIME seconds and has thr
     0.0 – 0.3   the leaving guest glows, the edges to his friends turn blue
     0.3 – 0.7   the new edges "grow" from their middle
     0.7 – 1.0   the guest fades out and his card (name + number) pops up at the bottom
-The logic (who has which friends, which edges are new) comes from `demo_model.play`, which is tested.
+The logic (who has which friends, which edges are new) comes from `party_model.play`, which is tested.
 """
 
 from __future__ import annotations
@@ -20,12 +20,13 @@ from tkinter import ttk
 
 from algorithms.greedy import greedy_order
 from gui import theme
-from gui.demo_model import PARTY_BAD_ORDER, PARTY_GOOD_ORDER, PARTY_NAMES, party_graph, play
+from gui.party_model import PARTY_BAD_ORDER, PARTY_GOOD_ORDER, PARTY_NAMES, party_graph, play
 from gui.theme import ease, ease_back, mix
 
-STEP_TIME = 1.8          # seconds per guest
-PAUSE = 0.5              # pause between two guests when playing
-INTRO_TIME = 1.2         # guests "fly in" when the tab opens or the order changes
+STEP_TIME = 3.5          # seconds per guest (slow, so it can be explained while it plays)
+PAUSE = 1.5              # pause between two guests when playing
+TYPE_TIME = 1.8          # the sentence on top is "typed" in this many seconds
+FLY_IN = 0.35            # guests fly in one after another, this many seconds apart
 CANVAS_BG = "#0f1626"
 
 # Where the 5 guests are drawn (fractions of the graph area), like the picture in the README.
@@ -38,7 +39,7 @@ ORDERS = {
 }
 
 
-class DemoTab(ttk.Frame):
+class PartyTab(ttk.Frame):
     def __init__(self, master):
         super().__init__(master, padding=12)
         self.adj = party_graph()
@@ -202,7 +203,7 @@ class DemoTab(ttk.Frame):
             c.create_oval(x, y, x + size, y + size, outline="",
                           fill=mix(CANVAS_BG, "#9fb3d9", 0.25 + 0.25 * math.sin(now * 1.3 + phase)))
 
-        shown = self.sentence[:int(len(self.sentence) * min(1, (now - self.sentence_start) / 0.8)) + 1]
+        shown = self.sentence[:int(len(self.sentence) * min(1, (now - self.sentence_start) / TYPE_TIME)) + 1]
         c.create_text(32, 26, anchor="nw", width=w - 64, text=shown, fill=theme.TEXT, font=(theme.FONT, 15))
 
         g, k, t = self.game, self.k, self.t()
@@ -213,7 +214,7 @@ class DemoTab(ttk.Frame):
         side = min(w - 160, (bottom - top) * 1.9)
         left = (w - side) / 2
         xy = {v: (left + fx * side, top + fy * (bottom - top)) for v, (fx, fy) in enumerate(PARTY_XY)}
-        edge_alpha = ease((intro - 0.6) / 0.5)
+        edge_alpha = ease((intro - FLY_IN * g.n) / 0.8)              # edges appear after the guests
 
         for u, v, is_new in g.all_edges():                               # 1. edges
             self._draw_edge(u, v, is_new, xy, k, p, current, edge_alpha)
@@ -252,7 +253,7 @@ class DemoTab(ttk.Frame):
         c = self.canvas
         x, y = xy
         i = self.pos_of[v]
-        r = 30 * ease_back((intro - 0.12 * v) / 0.5)                     # fly-in at the start
+        r = 30 * ease_back((intro - FLY_IN * v) / 0.8)                     # fly-in at the start
         if r <= 1:
             return
         fill, outline, ow, label = theme.VERTEX, (theme.TORSO if i >= t else theme.EDGE), 3, theme.TEXT
@@ -316,7 +317,7 @@ class DemoTab(ttk.Frame):
         rx = 32 + g.n * (cw + gap) + 30                                  # the result, right of the cards
         c.create_text(rx, y0 + 8, anchor="nw", text="GJERËSIA", fill=theme.MUTED, font=(theme.FONT, 11, "bold"))
         if self.finished_at:
-            pop = ease_back((now - self.finished_at) / 0.6)
+            pop = ease_back((now - self.finished_at) / 1.0)
             c.create_text(rx, y0 + 30, anchor="nw", text=str(width_now), fill=theme.TORSO,
                           font=(theme.FONT, max(6, int(48 * pop)), "bold"))
             c.create_text(rx + 70, y0 + 52, anchor="nw", text="= numri më i madh\n   i kartave të gjelbra",

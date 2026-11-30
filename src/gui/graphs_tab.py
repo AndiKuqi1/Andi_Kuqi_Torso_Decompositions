@@ -6,6 +6,8 @@ the meter, moves the numbers smoothly towards their new values and redraws the b
     the green line t can be dragged: vertices left of it are "free", the rest is the torso;
     width = the highest bar right of t.
 The lower bound ("nobody can do better") is computed in the background as soon as a graph is chosen.
+At the bottom: the widths found by each algorithm in this session (comparison) and a button that scores the
+saved solutions again with ESA's own program (official check).
 """
 
 from __future__ import annotations
@@ -116,8 +118,8 @@ class BarView(tk.Canvas):
             self.create_line(x0, ypix(v), x1, ypix(v), fill=theme.BORDER, dash=(2, 4))
 
         since = now - self.changed_at
-        reveal = ease(since / 1.6) if self.first else 1.0            # first time: bars sweep in from the left
-        morph = ease(since / 0.5) if not self.first and len(self.old_cols) == len(self.cols) else 1.0
+        reveal = ease(since / 3.0) if self.first else 1.0            # first time: bars sweep in from the left
+        morph = ease(since / 1.0) if not self.first and len(self.old_cols) == len(self.cols) else 1.0
         shown = int(len(self.cols) * reveal)
         for c in range(shown):
             v = self.cols[c] if morph >= 1 else self.old_cols[c] + (self.cols[c] - self.old_cols[c]) * morph
@@ -145,7 +147,7 @@ class BarView(tk.Canvas):
                               "Tërhiq vijën e gjelbër me maus.")
 
 
-class RunTab(ttk.Frame):
+class GraphsTab(ttk.Frame):
     def __init__(self, master):
         super().__init__(master, padding=12)
         self.problems = {}                 # graph id -> TorsoProblem (loaded once)
@@ -156,6 +158,9 @@ class RunTab(ttk.Frame):
         self.target = {}                   # stat -> value we are moving towards
         self.shown = {}                    # stat -> value on screen now (moves smoothly)
         self.flash = {}                    # stat -> time it last improved (green flash)
+        self.widths = {}                   # graph id -> {algorithm: width found}, for the comparison line
+        self.saved = None                  # (graph id, vectors) of the last run, for the official check
+        self.checker = None                # background thread of the official check
         self._build()
         self._graph_changed()
         self._loop()
@@ -204,6 +209,13 @@ class RunTab(ttk.Frame):
             ttk.Label(card, text=title, style="CardMuted.TLabel", font=(theme.FONT, 9, "bold")).pack(anchor="w")
             self.stat_labels[key] = ttk.Label(card, text="–", style="Card.TLabel", font=(theme.FONT, 24, "bold"))
             self.stat_labels[key].pack(anchor="w")
+        bottom = theme.card(right, side="bottom", fill="x", pady=(12, 0))    # comparison + official check
+        self.check_btn = ttk.Button(bottom, text="✔  Kontrollo me programin zyrtar të ESA", state="disabled",
+                                    command=self._official_check)
+        self.check_btn.pack(side="right")
+        self.compare = ttk.Label(bottom, style="Card.TLabel", font=(theme.FONT, 11), justify="left",
+                                 text="Krahasimi: nis algoritme të ndryshme në të njëjtin graf.")
+        self.compare.pack(side="left", fill="x")
         self.bars = BarView(right)
         self.bars.pack(fill="both", expand=True, pady=(12, 0))
         self._algo_changed()
@@ -228,6 +240,9 @@ class RunTab(ttk.Frame):
         self.message.configure(text="")
         for key in ("width", "orders", "hv"):
             self._set(key, "–")
+        self._show_comparison()
+        self.check_btn.configure(state="normal" if self.saved and self.saved[0] == pid else "disabled",
+                                 text="✔  Kontrollo me programin zyrtar të ESA")
         if pid in self.bounds:
             self._set("bound", self.bounds[pid])
         else:                                             # compute it once, without freezing the window
@@ -308,7 +323,7 @@ class RunTab(ttk.Frame):
         for key, label in self.stat_labels.items():
             target, shown = self.target.get(key, "–"), self.shown.get(key, "–")
             if isinstance(target, (int, float)) and isinstance(shown, (int, float)):
-                shown += (target - shown) * 0.2
+                shown += (target - shown) * 0.08              # move 8 % of the way each frame: smooth count
                 if abs(target - shown) < 0.01:
                     shown = target
                 self.shown[key] = shown
@@ -329,6 +344,11 @@ class RunTab(ttk.Frame):
         row = score(pid, self._problem(pid), {"algorithm": name, "vectors": vectors})   # re-scores + saves
         self._set("hv", row["hypervolume_pct"])
         width = row["width_full_graph"]
+        self.widths.setdefault(pid, {})[name] = width
+        self._show_comparison()
+        self.saved = (pid, vectors) if vectors else None
+        self.check_btn.configure(state="normal" if vectors else "disabled",
+                                 text="✔  Kontrollo me programin zyrtar të ESA")
         if width is None:
             self._set("width", "asnjë")
             self.message.configure(foreground=theme.FILL_EDGE, text=(
@@ -346,3 +366,43 @@ class RunTab(ttk.Frame):
         else:
             text, colour = f"Gjetëm gjerësinë {width}.", theme.TEXT
         self.message.configure(text=text, foreground=colour)
+
+    # ------------------------------------------------------------------ comparison + official check
+    def _show_comparison(self):
+        found = self.widths.get(self.graph_var.get(), {})
+        if not found:
+            self.compare.configure(text="Krahasimi: nis algoritme të ndryshme në të njëjtin graf.")
+            return
+        parts = [f"{ALGO_TEXT[a][0]} → {w if w is not None else 'asnjë'}" for a, w in found.items()]
+        self.compare.configure(text="Gjerësia e gjetur:   " + "    ·    ".join(parts))
+
+    def _official_check(self):
+        """Score the last saved solutions again with ESA's own program (in the background: it is slow)."""
+        pid, vectors = self.saved
+        self.check_btn.configure(state="disabled", text="Duke kontrolluar …")
+        self.check_done = 0
+        self.check_result = None
+
+        def work():
+            from torso import official
+            try:
+                udp = official.load_udp(pid)
+                same = 0
+                for x in vectors:
+                    same += [int(v) for v in udp.fitness(x)] == self.problems[pid].fitness(x)
+                    self.check_done += 1
+                self.check_result = f"✔ ESA: {same}/{len(vectors)} zgjidhje japin saktësisht të njëjtat vlera" \
+                    if same == len(vectors) else f"✘ ESA: vetëm {same}/{len(vectors)} përputhen"
+            except BaseException as exc:                  # e.g. the official files were not downloaded
+                self.check_result = f"⚠ S'u ngarkua programi zyrtar: {exc}"
+
+        self.checker = threading.Thread(target=work, daemon=True)
+        self.checker.start()
+        self.after(300, self._wait_check, len(vectors))
+
+    def _wait_check(self, total):
+        if self.check_result is None:
+            self.check_btn.configure(text=f"Duke kontrolluar … {self.check_done}/{total}")
+            self.after(300, self._wait_check, total)
+        else:
+            self.check_btn.configure(text=self.check_result, state="normal")

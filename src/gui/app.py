@@ -1,4 +1,4 @@
-"""The main window: a header and four tabs."""
+"""The main window: a header and two tabs (the party, the real ESA graphs)."""
 
 from __future__ import annotations
 
@@ -37,16 +37,13 @@ def create_window() -> tuple[tk.Tk, ttk.Notebook]:
     ttk.Label(header, text="   ESA SpOC 3 · Dizajnimi dhe Analiza e Algoritmeve · Andi Kuqi",
               style="HeaderSub.TLabel").pack(side="left", pady=(4, 0))
 
-    from gui.compare_tab import CompareTab           # imported here: the header shows while they load
-    from gui.demo_tab import DemoTab
-    from gui.run_tab import RunTab
-    from gui.verify_tab import VerifyTab
+    from gui.graphs_tab import GraphsTab             # imported here: the header shows while they load
+    from gui.party_tab import PartyTab
 
     tabs = ttk.Notebook(root)
     tabs.pack(fill="both", expand=True, padx=8, pady=8)
-    for cls, title in ((DemoTab, "1 · Festa"), (RunTab, "2 · Grafet e ESA"),
-                       (CompareTab, "3 · Krahasimi"), (VerifyTab, "4 · Kontrolli zyrtar")):
-        tabs.add(cls(tabs), text=title)
+    tabs.add(PartyTab(tabs), text="1 · Festa: si funksionon")
+    tabs.add(GraphsTab(tabs), text="2 · Grafet e ESA: algoritmet")
     return root, tabs
 
 

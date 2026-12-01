@@ -34,6 +34,8 @@ ALGO_TEXT = {   # key: (button text, one-line explanation, seconds to run)
     "min_degree": ("Greedy", "Çdo hap largon kulmin me më pak fqinj. Një radhë e vetme, shumë e shpejtë.", 10),
     "weighted_greedy": ("Greedy i peshuar (yni)", "Si greedy, por i mban më gjatë kulmet që në fillim kishin "
                         "shumë fqinj. Provon shumë variante për 10 sekonda.", 10),
+    "local_search": ("Local search (përmirësim)", "Greedy, pastaj zhvendos një kulm në herë "
+                     "dhe e mban ndryshimin nëse s'bëhet më keq.", 10),
     "random_search": ("Rastësisht", "Radhë krejt të rastit, për krahasim: tregon pse na duhet një strategji.", 5),
 }
 CANVAS_BG = "#0f1626"
@@ -143,7 +145,7 @@ class BarView(tk.Canvas):
         self.create_text(xt + 14, y0 - 10, anchor="w", fill=theme.TEXT, font=(theme.FONT, 11, "bold"),
                          text=f"t = {self.t}   (torso: {n - self.t} kulme)")
         self.create_text(x0, h - 14, anchor="w", fill=theme.MUTED, font=(theme.FONT, 10),
-                         text="Një shtyllë = një kulm sipas radhës; lartësia = numri i tij (out-degree).  "
+                         text="Një shtyllë = një kulm sipas radhës; lartësia = out-degree i tij.  "
                               "Tërhiq vijën e gjelbër me maus.")
 
 
@@ -171,32 +173,30 @@ class GraphsTab(ttk.Frame):
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
         box = theme.card(side, fill="both", expand=True)
-        ttk.Label(box, text="Grafet e ESA", style="Title.TLabel", font=(theme.FONT, 20, "bold")).pack(anchor="w")
-        ttk.Label(box, style="CardMuted.TLabel", wraplength=290, justify="left", font=(theme.FONT, 11),
-                  text="Tre grafet e vërteta të konkursit. Zgjidh njërin dhe një algoritëm.").pack(anchor="w",
-                                                                                                pady=(4, 12))
+        ttk.Label(box, text="Grafet e ESA", style="Title.TLabel", font=(theme.FONT, 20, "bold")).pack(anchor="w",
+                                                                                              pady=(0, 8))
         ttk.Label(box, text="1. Grafi", style="Card.TLabel", font=(theme.FONT, 11, "bold")).pack(anchor="w")
         self.graph_var = tk.StringVar(value="small-graph")
         for pid, label in GRAPH_LABELS.items():
             ttk.Radiobutton(box, text=label, value=pid, variable=self.graph_var, style="Chip.Toolbutton",
-                            command=self._graph_changed).pack(fill="x", pady=2)
+                            command=self._graph_changed).pack(fill="x", pady=1)
         self.graph_info = ttk.Label(box, style="CardMuted.TLabel")
-        self.graph_info.pack(anchor="w", pady=(2, 12))
+        self.graph_info.pack(anchor="w", pady=(2, 8))
 
         ttk.Label(box, text="2. Algoritmi", style="Card.TLabel", font=(theme.FONT, 11, "bold")).pack(anchor="w")
         self.algo_var = tk.StringVar(value="min_degree")
         for key, (label, _, _) in ALGO_TEXT.items():
             ttk.Radiobutton(box, text=label, value=key, variable=self.algo_var, style="Chip.Toolbutton",
-                            command=self._algo_changed).pack(fill="x", pady=2)
+                            command=self._algo_changed).pack(fill="x", pady=1)
         self.algo_desc = ttk.Label(box, style="CardMuted.TLabel", wraplength=290, justify="left")
-        self.algo_desc.pack(anchor="w", pady=(2, 14))
+        self.algo_desc.pack(anchor="w", pady=(2, 8))
 
         self.start_btn = ttk.Button(box, text="▶  Fillo", style="Accent.TButton", command=self._start_or_stop)
         self.start_btn.pack(fill="x")
         self.progress = ttk.Progressbar(box, mode="determinate", maximum=100)
-        self.progress.pack(fill="x", pady=(8, 0))
+        self.progress.pack(fill="x", pady=(6, 0))
         self.message = ttk.Label(box, style="Card.TLabel", wraplength=290, justify="left", font=(theme.FONT, 11))
-        self.message.pack(anchor="w", pady=(10, 0))
+        self.message.pack(anchor="w", pady=(6, 0))
 
         right = ttk.Frame(self)
         right.pack(side="left", fill="both", expand=True, padx=(12, 0))
@@ -235,7 +235,7 @@ class GraphsTab(ttk.Frame):
         except FileNotFoundError as exc:
             self.graph_info.configure(text=str(exc))
             return
-        self.graph_info.configure(text=f"{p.n} kulme · {p.m} skaje")
+        self.graph_info.configure(text=f"{p.n} kulme · {p.m} brinjë")
         self.bars.clear()
         self.message.configure(text="")
         for key in ("width", "orders", "hv"):

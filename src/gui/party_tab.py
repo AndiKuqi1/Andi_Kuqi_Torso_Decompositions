@@ -1,14 +1,15 @@
-"""Tab 1 — "The party": the problem explained with an animation.
+"""Tab 1 — "Si funksionon": the elimination game on a small graph, as an animation.
 
-Guests A..E leave one by one. Whoever leaves introduces the friends that are still at the party to each other
-(new red edges). His "number" (out-degree) = how many friends were still there. Width = the largest number.
+Vertices 0..4 are eliminated one by one (in the chosen order). When a vertex is eliminated, its neighbours
+that are still left get connected to each other (new red edges = fill). Its out-degree = how many neighbours
+were still left. Width = the largest out-degree in the torso.
 
 How the animation works: `_loop` runs ~60 times per second. It moves the state forward (`_update`) and
 redraws the whole canvas (`draw`). Each step lasts STEP_TIME seconds and has three phases (p = 0 … 1):
-    0.0 – 0.3   the leaving guest glows, the edges to his friends turn blue
+    0.0 – 0.3   the eliminated vertex glows, the edges to its neighbours turn blue
     0.3 – 0.7   the new edges "grow" from their middle
-    0.7 – 1.0   the guest fades out and his card (name + number) pops up at the bottom
-The logic (who has which friends, which edges are new) comes from `party_model.play`, which is tested.
+    0.7 – 1.0   the vertex fades out and its card (name + out-degree) pops up at the bottom
+The logic (neighbours, which edges are new) comes from `party_model.play`, which is tested.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ TYPE_TIME = 1.8          # the sentence on top is "typed" in this many seconds
 FLY_IN = 0.35            # guests fly in one after another, this many seconds apart
 CANVAS_BG = "#0f1626"
 BOX_W = 280              # width of the "Kompleksiteti" box on the right
+CARD_W, CARD_H, CARD_GAP = 82, 92, 14    # the cards at the bottom (one per guest)
 
 # best / worst step: colour and text (shown in the box and under the cards)
 CASES = {"best": ("#3ddc84", "RASTI MË I MIRË", "best case: 0 punë"),
@@ -40,8 +42,8 @@ PARTY_XY = [(0.12, 0.12), (0.5, 0.12), (0.12, 0.88), (0.5, 0.88), (0.88, 0.5)]
 
 ORDERS = {
     "Radhë e mirë": lambda adj: PARTY_GOOD_ORDER,
-    "Radhë e keqe (D i pari)": lambda adj: PARTY_BAD_ORDER,
-    "Greedy (më pak të njohur)": lambda adj: greedy_order(adj, 0.0, cap=None)[0],
+    "Radhë e keqe (3 i pari)": lambda adj: PARTY_BAD_ORDER,
+    "Greedy (më pak fqinjë)": lambda adj: greedy_order(adj, 0.0, cap=None)[0],
 }
 
 
@@ -64,10 +66,10 @@ class PartyTab(ttk.Frame):
         side.pack(side="right", fill="y", padx=(12, 0))
         side.pack_propagate(False)
         box = theme.card(side, fill="both", expand=True)
-        ttk.Label(box, text="Festa", style="Title.TLabel", font=(theme.FONT, 20, "bold")).pack(anchor="w")
+        ttk.Label(box, text="Eliminimi", style="Title.TLabel", font=(theme.FONT, 20, "bold")).pack(anchor="w")
         ttk.Label(box, style="CardMuted.TLabel", wraplength=290, justify="left", font=(theme.FONT, 11),
-                  text="Mysafirët largohen një nga një. Kush largohet, i prezanton me njëri-tjetrin "
-                       "të njohurit e tij që janë ende në festë.").pack(anchor="w", pady=(4, 14))
+                  text="Kulmet eliminohen një nga një. Kur eliminohet një kulm, fqinjët e tij "
+                       "që kanë mbetur lidhen me njëri-tjetrin (brinjë të reja).").pack(anchor="w", pady=(4, 14))
 
         ttk.Label(box, text="Zgjidh radhën", style="Card.TLabel", font=(theme.FONT, 11, "bold")).pack(anchor="w")
         self.order_var = tk.StringVar(value=next(iter(ORDERS)))
@@ -85,10 +87,10 @@ class PartyTab(ttk.Frame):
         ttk.Button(row, text="↺  Rifillo", command=self.restart).pack(side="left", fill="x", expand=True,
                                                                      padx=(6, 0))
 
-        ttk.Label(box, text="Mysafirë \"falas\" (t)", style="Card.TLabel",
+        ttk.Label(box, text="Kulme \"falas\" (t)", style="Card.TLabel",
                   font=(theme.FONT, 11, "bold")).pack(anchor="w", pady=(14, 0))
         ttk.Label(box, style="CardMuted.TLabel", wraplength=290, justify="left",
-                  text="Të parët t nuk numërohen. Të tjerët janë torso (me të gjelbër).").pack(anchor="w")
+                  text="Kulmet e para t nuk numërohen. Të tjerat janë torso (me të gjelbër).").pack(anchor="w")
         self.t_var = tk.IntVar(value=0)
         row = ttk.Frame(box, style="Inner.TFrame")
         row.pack(fill="x", pady=(6, 0))
@@ -98,8 +100,8 @@ class PartyTab(ttk.Frame):
 
         legend = ttk.Frame(box, style="Inner.TFrame")                # two columns, to save height
         legend.pack(side="bottom", fill="x")
-        items = ((theme.CURRENT, "po largohet"), (theme.NEIGHBOUR, "të njohurit e tij"),
-                 (theme.FILL_EDGE, "njohje e re"), (theme.TORSO, "numërohet (torso)"))
+        items = ((theme.CURRENT, "po eliminohet"), (theme.NEIGHBOUR, "fqinjët e tij"),
+                 (theme.FILL_EDGE, "brinjë e re"), (theme.TORSO, "numërohet (torso)"))
         for i, (colour, text) in enumerate(items):
             cell = ttk.Frame(legend, style="Inner.TFrame")
             cell.grid(row=i // 2, column=i % 2, sticky="w", padx=(0, 12))
@@ -108,6 +110,9 @@ class PartyTab(ttk.Frame):
             dot.pack(side="left")
             ttk.Label(cell, text=text, style="CardMuted.TLabel").pack(side="left", padx=(4, 0))
 
+        self.canvas.bind("<Button-1>", self._clicked)                   # click a card -> look at that step
+        self.canvas.bind("<Motion>", lambda e: self.canvas.configure(
+            cursor="hand2" if self._card_at(e.x, e.y) is not None else ""))
         self.bind_all("<Right>", lambda e: self.winfo_ismapped() and self.next_step())
         self.bind_all("<space>", lambda e: self.winfo_ismapped() and self.toggle_play())
 
@@ -121,6 +126,7 @@ class PartyTab(ttk.Frame):
         self.restart()
 
     def restart(self):
+        self.view = None              # a clicked card: we look at that step again (None = live animation)
         self.k = 0                    # guests that have already left
         self.step_start = None        # time the current step started (None = no step running)
         self.playing = False
@@ -128,9 +134,35 @@ class PartyTab(ttk.Frame):
         self.finished_at = None
         self.intro_start = time.perf_counter()
         self.play_btn.configure(text="▶  Fillo")
-        self._say("Festa fillon. Një vijë do të thotë \"këta dy njihen\". Shtyp ▶ Fillo.")
+        self._say("Një graf i vogël me 5 kulme (0–4). Një vijë = brinjë mes dy kulmeve. Shtyp ▶ Fillo.")
+
+    # ------------------------------------------------------------------ click a card = look at that step
+    def _card_at(self, x, y):
+        """Index of the card under the mouse (only cards that are already shown), else None."""
+        h = self.canvas.winfo_height()
+        j = int((x - 32) // (CARD_W + CARD_GAP))
+        inside = x >= 32 and (x - 32) % (CARD_W + CARD_GAP) <= CARD_W and h - 140 <= y <= h - 140 + CARD_H
+        return j if inside and 0 <= j < self.k else None
+
+    def _clicked(self, event):
+        j = self._card_at(event.x, event.y)
+        if j is None or j == self.view:               # click outside / same card again: back to normal
+            self._leave_view()
+            return
+        if self.step_start is not None:               # a step is running: finish it first
+            self.step_start = time.perf_counter() - STEP_TIME
+        self.playing = False
+        self.play_btn.configure(text="▶  Vazhdo" if self.k < self.game.n else "↺  Edhe një herë")
+        self.view = j
+        self._say(f"Hapi {j + 1} (kliko kartën përsëri për t'u kthyer): " + self._sentence(self.game.steps[j]))
+
+    def _leave_view(self):
+        if self.view is not None:
+            self.view = None
+            self._say(self._final_sentence() if self.finished_at else "Shtyp ▶ Vazhdo për të vazhduar.")
 
     def toggle_play(self):
+        self._leave_view()
         if self.k == self.game.n:
             self.restart()
         self.playing = not self.playing
@@ -139,6 +171,7 @@ class PartyTab(ttk.Frame):
             self._start_step()
 
     def next_step(self):
+        self._leave_view()
         if self.step_start is not None:               # a step is running: jump to its end
             self.step_start = time.perf_counter() - STEP_TIME
         elif self.k < self.game.n:
@@ -163,19 +196,19 @@ class PartyTab(ttk.Frame):
         who = PARTY_NAMES[s.vertex]
         friends = ", ".join(PARTY_NAMES[u] for u in s.out_neighbours)
         if s.degree == 0:
-            return f"{who} largohet. S'ka më asnjë të njohur në festë → numri i {who} është 0."
-        text = f"{who} largohet. Të njohurit e tij ende këtu: {friends} → numri = {s.degree}. "
+            return f"Kulmi {who} eliminohet. S'ka më fqinjë → out-degree = 0."
+        text = f"Kulmi {who} eliminohet. Fqinjët që kanë mbetur: {friends} → out-degree = {s.degree}. "
         if s.fill:
             new = ", ".join(f"{PARTY_NAMES[a]}–{PARTY_NAMES[b]}" for a, b in s.fill)
-            return text + f"I prezanton me njëri-tjetrin: vija të reja {new}."
+            return text + f"Ata lidhen me njëri-tjetrin: brinjë të reja {new}."
         if s.degree == 1:
-            return text + "Vetëm një, s'ka kë të prezantojë."
-        return text + "Ata njihen tashmë, nuk shtohet asnjë vijë."
+            return text + "Vetëm një fqinj, s'ka çfarë të lidhë."
+        return text + "Ata janë të lidhur tashmë, nuk shtohet asnjë brinjë."
 
     def _final_sentence(self) -> str:
         t = self.t()
-        free = f" (pa {t} të parët, që janë falas)" if t else ""
-        return (f"Të gjithë ikën. Gjerësia = numri më i madh{free} = {self.game.width(t)}. "
+        free = f" (pa {t} kulmet e para)" if t else ""
+        return (f"Të gjitha kulmet u eliminuan. Gjerësia = out-degree më i madh{free} = {self.game.width(t)}. "
                 "Provo një radhë tjetër dhe krahaso!")
 
     def _update(self, now):
@@ -216,19 +249,25 @@ class PartyTab(ttk.Frame):
         p = (now - self.step_start) / STEP_TIME if self.step_start is not None else None
         current = g.steps[k] if p is not None else None
         intro = now - self.intro_start
-        top, bottom = 120, h - 175
+        top, bottom = 120, h - 195
         room = w - BOX_W - 32                                            # width left for the graph
         side = min(room - 140, (bottom - top) * 1.9)
         left = (room - side) / 2
         xy = {v: (left + fx * side, top + fy * (bottom - top)) for v, (fx, fy) in enumerate(PARTY_XY)}
         edge_alpha = ease((intro - FLY_IN * g.n) / 0.8)              # edges appear after the guests
 
+        gk, gp, gcur = k, p, current                                     # what the graph shows
+        if self.view is not None:                                        # a clicked card: freeze that step
+            gk, gp, gcur = self.view, 0.7, g.steps[self.view]            # (0.7 = new edges fully grown)
         for u, v, is_new in g.all_edges():                               # 1. edges
-            self._draw_edge(u, v, is_new, xy, k, p, current, edge_alpha)
+            self._draw_edge(u, v, is_new, xy, gk, gp, gcur, edge_alpha)
         for v in range(g.n):                                             # 2. guests
-            self._draw_guest(v, xy[v], k, p, current, t, intro, now)
+            self._draw_guest(v, xy[v], gk, gp, gcur, t, intro, now)
         self._draw_cards(w, h, k, p, t, now)                             # 3. cards + result
-        self._draw_complexity(w, h, k, p, now)                           # 4. time + space box
+        if self.view is None:                                            # 4. time + space box
+            self._draw_complexity(w, h, k, p, now)
+        else:
+            self._draw_complexity(w, h, self.view + 1, None, now)
 
     def _draw_complexity(self, w, h, k, p, now):
         """Box on the right. During a step: first the TIME appears, then the SPACE, then best/worst case."""
@@ -249,26 +288,26 @@ class PartyTab(ttk.Frame):
         a_time = 1.0 if done else ease((p - 0.3) / 0.15)                 # time appears first …
         a_space = 1.0 if done else ease((p - 0.5) / 0.15)                # … then space …
         a_case = 1.0 if done else ease((p - 0.7) / 0.15)                 # … then best / worst case
-        finished = self.finished_at is not None
+        finished = self.finished_at is not None and self.view is None
 
         # TIME: every pair of friends of the leaving guest is checked once
         total = sum(st.work for st in g.steps[:j + (1 if a_time > 0 else 0)])
         self._complexity_row(x, y0 + 46, tw, "KOHA (sa punë)", theme.ACCENT, a_time,
                              "best: O(n + m)    worst: O(n³)" if finished else
-                             f"{PARTY_NAMES[s.vertex]} ka {s.degree} të njohur → {s.work} çifte",
+                             f"{PARTY_NAMES[s.vertex]} ka {s.degree} fqinjë → {s.work} çifte",
                              f"{total} kontrolle gjithsej")
 
         # SPACE: the edges we must remember (old + new)
         self._complexity_row(x, y0 + 136, tw, "HAPËSIRA (sa memorie)", "#c084fc", a_space,
-                             "best: O(n + m)    worst: O(n²)" if finished else f"+{len(s.fill)} vija të reja",
-                             f"{g.edges_in_memory(j + 1)} vija në memorie")
+                             "best: O(n + m)    worst: O(n²)" if finished else f"+{len(s.fill)} brinjë të reja",
+                             f"{g.edges_in_memory(j + 1)} brinjë në memorie")
 
         # BEST / WORST CASE of this step (when finished: what n and m mean)
         y = y0 + 226
         if finished:
             c.create_text(x, y, anchor="nw", width=tw, fill=theme.MUTED, font=(theme.FONT, 10),
-                          text=f"n = {g.n} mysafirë, m = {sum(len(a) for a in g.adj) // 2} vija.\n"
-                               "best: pak të njohur (p.sh. pemë).\nworst: të gjithë njihen me të gjithë.")
+                          text=f"n = {g.n} kulme, m = {sum(len(a) for a in g.adj) // 2} brinjë.\n"
+                               "best: pak fqinjë (p.sh. pemë).\nworst: çdo kulm lidhet me të gjithë.")
         elif a_case > 0 and y + 60 < y1:
             colour, title, sub = CASES[g.step_case(j)]
             pop = ease_back(a_case)
@@ -330,15 +369,16 @@ class PartyTab(ttk.Frame):
         c.create_oval(x - r, y - r, x + r, y + r, fill=fill, outline=outline, width=ow)
         c.create_text(x, y, text=PARTY_NAMES[v], fill=label, font=(theme.FONT, max(8, int(r * 0.6)), "bold"))
         if i < k or (current is not None and i == k and p > 0.7):
-            c.create_text(x, y + r + 16, text=f"numri {self.game.steps[i].degree}", fill=theme.MUTED,
+            c.create_text(x, y + r + 16, text=f"out-degree {self.game.steps[i].degree}", fill=theme.MUTED,
                           font=(theme.FONT, 11))
 
     def _draw_cards(self, w, h, k, p, t, now):
         c = self.canvas
         g = self.game
-        cw, ch, gap = 82, 92, 14
+        cw, ch, gap = CARD_W, CARD_H, CARD_GAP
         y0 = h - 140
-        c.create_text(32, y0 - 14, anchor="w", text="Kush u largua dhe numri i tij:", fill=theme.MUTED,
+        hint = " (kliko një kartë për ta parë atë hap)" if k > 0 else ""
+        c.create_text(32, y0 - 14, anchor="w", text="Kulmet e eliminuara dhe out-degree i tyre:" + hint, fill=theme.MUTED,
                       font=(theme.FONT, 11))
         width_now = g.width(t)
         for j, s in enumerate(g.steps):
@@ -358,11 +398,15 @@ class PartyTab(ttk.Frame):
                 pulse = 0.5 + 0.5 * math.sin(now * 4)
                 self._round_rect(mx - hw - 5, my - hh - 5, mx + hw + 5, my + hh + 5, 18, fill="",
                                  outline=mix(CANVAS_BG, theme.TORSO, 0.5 + 0.5 * pulse), width=3)
+            if self.view == j:                                           # the clicked card: lifted + orange
+                my -= 8
+                self._round_rect(mx - hw - 5, my - hh - 5, mx + hw + 5, my + hh + 5, 18, fill="",
+                                 outline=theme.CURRENT, width=3)
             self._round_rect(mx - hw, my - hh, mx + hw, my + hh, 14,
                              fill=mix(theme.PANEL_2, CANVAS_BG, 0.5) if free else theme.PANEL_2,
                              outline=theme.TORSO if not free else theme.BORDER, width=2)
             if scale > 0.3:
-                c.create_text(mx, my - 22 * scale, text=PARTY_NAMES[s.vertex], fill=theme.MUTED,
+                c.create_text(mx, my - 22 * scale, text=f"kulmi {PARTY_NAMES[s.vertex]}", fill=theme.MUTED,
                               font=(theme.FONT, max(6, int(12 * scale)), "bold"))
                 c.create_text(mx, my + 10 * scale, text=str(s.degree),
                               fill=theme.MUTED if free else theme.TEXT,
@@ -381,7 +425,7 @@ class PartyTab(ttk.Frame):
             pop = ease_back((now - self.finished_at) / 1.0)
             c.create_text(rx, y0 + 30, anchor="nw", text=str(width_now), fill=theme.TORSO,
                           font=(theme.FONT, max(6, int(48 * pop)), "bold"))
-            c.create_text(rx + 70, y0 + 52, anchor="nw", text="= numri më i madh\n   i kartave të gjelbra",
+            c.create_text(rx + 70, y0 + 52, anchor="nw", text="= out-degree më i madh\n   te kartat e gjelbra",
                           fill=theme.MUTED, font=(theme.FONT, 11))
         else:
             c.create_text(rx, y0 + 30, anchor="nw", text="?", fill=theme.MUTED, font=(theme.FONT, 48, "bold"))

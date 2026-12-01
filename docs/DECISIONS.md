@@ -95,6 +95,11 @@ Append one entry per decision (agents: always do this when adding or changing an
   worst case (most work of this order). Cards get a small "best" / "worst" tag. At the end it shows
   best O(n + m) / worst O(n³) time and best O(n + m) / worst O(n²) space. The numbers come from
   `Step.work`, `Game.edges_in_memory`, `Game.step_case` in `party_model.py` (tested).
+  Clicking a card freezes the graph at that step (`view`), with its time, space and best/worst case;
+  a second click (or ▶) goes back to the live animation.
 - All 7 submission files in results/ (3 problems) were scored with the official ESA code: 20/20 vectors
   give exactly our fitness, problem ids and the challenge id are right, at most 20 vectors each.
 - Why: the professor asks about best/worst time and space; seeing them during the animation makes it simple.
+- Wording (same day): the app no longer talks about a "party" and "guests". Tab 1 uses the real terms:
+  vertices 0..4, neighbours, new edges (fill), out-degree. The header names the course correctly:
+  "Dizajni dhe Analiza e Algoritmeve".

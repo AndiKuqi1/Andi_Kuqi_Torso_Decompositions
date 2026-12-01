@@ -34,7 +34,7 @@ def create_window() -> tuple[tk.Tk, ttk.Notebook]:
     header = ttk.Frame(root, style="Header.TFrame", padding=(16, 8))
     header.pack(fill="x")
     ttk.Label(header, text="Torso Decompositions", style="Header.TLabel").pack(side="left")
-    ttk.Label(header, text="   ESA SpOC 3 · Dizajnimi dhe Analiza e Algoritmeve · Andi Kuqi",
+    ttk.Label(header, text="   ESA SpOC 3 · Dizajni dhe Analiza e Algoritmeve · Andi Kuqi",
               style="HeaderSub.TLabel").pack(side="left", pady=(4, 0))
 
     from gui.graphs_tab import GraphsTab             # imported here: the header shows while they load
@@ -42,7 +42,7 @@ def create_window() -> tuple[tk.Tk, ttk.Notebook]:
 
     tabs = ttk.Notebook(root)
     tabs.pack(fill="both", expand=True, padx=8, pady=8)
-    tabs.add(PartyTab(tabs), text="1 · Festa: si funksionon")
+    tabs.add(PartyTab(tabs), text="1 · Si funksionon (graf i vogël)")
     tabs.add(GraphsTab(tabs), text="2 · Grafet e ESA: algoritmet")
     return root, tabs
 

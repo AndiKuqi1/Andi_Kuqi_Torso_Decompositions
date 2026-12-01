@@ -12,14 +12,14 @@ from dataclasses import dataclass, field
 
 from torso.graph import Graph, graph_from_edges
 
-# The "party" used to explain the problem: guests A..E, an edge = "they know each other".
-#    A --- B
+# The small graph used to explain the problem (tab 1 of the app), vertices 0..4:
+#    0 --- 1
 #    |     |
-#    C --- D --- E
-PARTY_NAMES = "ABCDE"
+#    2 --- 3 --- 4
+PARTY_NAMES = "01234"                        # labels of the 5 vertices
 PARTY_EDGES = [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)]
-PARTY_GOOD_ORDER = [0, 1, 2, 3, 4]          # A, B, C, D, E  -> width 2
-PARTY_BAD_ORDER = [3, 0, 1, 2, 4]           # D leaves first -> 3 new edges, width 3
+PARTY_GOOD_ORDER = [0, 1, 2, 3, 4]          # 0, 1, 2, 3, 4  -> width 2
+PARTY_BAD_ORDER = [3, 0, 1, 2, 4]           # 3 goes first   -> 3 new edges, width 3
 
 # Worked example of the official challenge page: x = [0,1,2,4,5,3,6,8,9,7, t=6] -> torso size 4, width 2.
 EXAMPLE_EDGES = [(0, 1), (0, 2), (1, 6), (2, 8), (3, 8), (3, 9), (4, 5), (4, 6), (4, 7)]

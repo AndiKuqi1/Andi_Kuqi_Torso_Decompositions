@@ -103,3 +103,19 @@ Append one entry per decision (agents: always do this when adding or changing an
 - Wording (same day): the app no longer talks about a "party" and "guests". Tab 1 uses the real terms:
   vertices 0..4, neighbours, new edges (fill), out-degree. The header names the course correctly:
   "Dizajni dhe Analiza e Algoritmeve".
+
+## 2026-12-01 — Local search (improvement method), scaling, README complete
+- What: `src/algorithms/local_search.py`. Phase 1 (40 % of the time): weighted greedy restarts, the order
+  with the best score is the start. Phase 2: hill climbing with insertion moves (take one vertex out, put it
+  at another position). Half of the moves take a vertex with the largest out-degree and move it later;
+  the other half are random. Score = (hypervolume of the order's own curve, −Σ d²); equal scores are
+  accepted (walk over plateaus). Every move is evaluated with the bitset evaluator.
+- Why: the requirements ask for an improvement method on top of the constructive heuristics; insertion
+  moves keep a valid permutation and are easy to explain.
+- Result (10 s, seed 0): never worse than its start, but with the same total time it is slightly worse
+  than weighted greedy (small 20 vs 19, medium 279 vs 276, large 499 = optimum for all). Reason: fewer
+  greedy restarts, and one move rarely lowers the maximum of the dense core. Reported as it is.
+- Scaling: measured the bitset evaluator on random graphs with m = 4n (n = 500 … 8000): ×2.2 per doubling
+  for small n (Python's fixed cost per operation dominates), ×3–3.6 for n ≥ 4000 (approaching the ×4 of
+  Θ(n²)). Min-degree time follows Σ d², not n (small vs medium graph: same n, 16× time).
+- README sections 6–10 filled; README and the study guide now use vertices 0–4 instead of the party.

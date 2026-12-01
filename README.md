@@ -1,45 +1,45 @@
 # Torso Decompositions
 
-**Projekt në Dizajnimin dhe Analizën e Algoritmeve** · Andi Kuqi
+**Projekt në lëndën Dizajni dhe Analiza e Algoritmeve** · Andi Kuqi
 Problemi vjen nga konkursi [ESA SpOC 3 — Torso Decompositions](https://optimise.esa.int/challenge/spoc-3-torso-decompositions/About).
 Përshkrimi zyrtar i plotë: [docs/PROBLEM.md](docs/PROBLEM.md).
 
 <!-- vsi:status:start -->
-**Progress / Progresi:** `████████████░░░░ 75%  (15/20)`  
-**Next step / Hapi i radhës:** Improvement method (local search / simulated annealing / tabu)
+**Progress / Progresi:** `███████████████░ 95%  (19/20)`  
+**Next step / Hapi i radhës:** Defense preparation: can explain every algorithm and design decision
 <!-- vsi:status:end -->
 
 ## Problemi me fjalë të thjeshta
 
-Imagjino një festë. Një vijë mes dy mysafirëve do të thotë "këta njihen":
+Kemi një graf: **kulme** (0–4) dhe **brinjë** (vijat mes tyre):
 
 ```
-   A ─── B
+   0 ─── 1
    │     │
-   C ─── D ─── E
+   2 ─── 3 ─── 4
 ```
 
-Mysafirët **largohen një nga një**, sipas një radhe që e zgjedhim ne. **Rregulli i vetëm:** kush largohet, i
-prezanton me njëri-tjetrin të gjithë të njohurit e tij që janë **ende në festë**. Pra shtohen vija të reja.
+Kulmet i **eliminojmë një nga një**, sipas një radhe që e zgjedhim ne. **Rregulli i vetëm:** kur eliminohet një
+kulm, të gjithë **fqinjët e tij që kanë mbetur** lidhen me njëri-tjetrin. Pra shtohen brinjë të reja.
 
-Radha **A, B, C, D, E**:
+Radha **0, 1, 2, 3, 4**:
 
-| Hapi | Largohet | Të njohurit në festë | Çfarë ndodh | Numri |
+| Hapi | Eliminohet | Fqinjët që kanë mbetur | Çfarë ndodh | Out-degree |
 |---|---|---|---|---|
-| 1 | A | B, C | B dhe C prezantohen → vijë e re **B─C** | 2 |
-| 2 | B | C, D | njihen tashmë | 2 |
-| 3 | C | D | vetëm një | 1 |
-| 4 | D | E | vetëm një | 1 |
-| 5 | E | askush | – | 0 |
+| 1 | 0 | 1, 2 | 1 dhe 2 lidhen → brinjë e re **1─2** | 2 |
+| 2 | 1 | 2, 3 | janë të lidhur tashmë | 2 |
+| 3 | 2 | 3 | vetëm një | 1 |
+| 4 | 3 | 4 | vetëm një | 1 |
+| 5 | 4 | asnjë | – | 0 |
 
-- **Numri** (në libra: *out-degree*) = sa të njohur kishte në festë kur u largua.
-- **Gjerësia** (*width*) = numri më i madh në tabelë. Këtu: **2**.
-- Nëse **D largohet i pari**, ai ka 3 të njohur (B, C, E) dhe shton 3 vija → gjerësia **3**. **Radha ka rëndësi.**
+- **Out-degree** = sa fqinjë kishte kulmi kur u eliminua.
+- **Gjerësia** (*width*) = out-degree më i madh në tabelë. Këtu: **2**.
+- Nëse **3 eliminohet i pari**, ai ka 3 fqinjë (1, 2, 4) dhe shton 3 brinjë → gjerësia **3**. **Radha ka rëndësi.**
 
-**Torso:** zgjedhim edhe një numër `t`. Mysafirët e parë `t` janë "falas" (nuk numërohen). Numërohen vetëm të
-tjerët, dhe ky grup quhet **torso**. Duam dy gjëra që shkojnë kundër njëra-tjetrës:
+**Torso:** zgjedhim edhe një numër `t`. Kulmet e para `t` janë "falas" (nuk numërohen). Numërohen vetëm të
+tjerat, dhe ky grup quhet **torso**. Duam dy gjëra që shkojnë kundër njëra-tjetrës:
 
-1. sa më **pak** mysafirë falas (torso e madhe);
+1. sa më **pak** kulme falas (torso e madhe);
 2. gjerësi sa më e **vogël**.
 
 Prandaj nuk ka një përgjigje të vetme, por një listë **kompromisesh** (p.sh. "0 falas → gjerësia 19,
@@ -67,7 +67,7 @@ Të tjera: `python tasks.py test` (testet), `python tasks.py run --budget 30` (e
 | Skeda | Çfarë tregon |
 |---|---|
 | **1 · Si funksionon** | Një graf i vogël me kulmet 0–4, si animacion: zgjidh radhën, shtyp ▶ Fillo. Kulmi që eliminohet shkëlqen, brinjët e reja "rriten", out-degree i tij del si kartë. Kutia "Kompleksiteti" tregon për çdo hap kohën, pastaj hapësirën, dhe nëse hapi është best apo worst case. Kliko një kartë për ta parë përsëri atë hap. |
-| **2 · Grafet e ESA** | Zgjidh grafin dhe algoritmin, shtyp ▶ Fillo. Çdo kulm shfaqet si shtyllë (lartësia = numri i tij); vija e gjelbër `t` tërhiqet me maus. Poshtë: krahasimi i algoritmeve dhe butoni që i kontrollon zgjidhjet me programin **zyrtar** të ESA. |
+| **2 · Grafet e ESA** | Zgjidh grafin dhe algoritmin, shtyp ▶ Fillo. Çdo kulm shfaqet si shtyllë (lartësia = out-degree i tij); vija e gjelbër `t` tërhiqet me maus. Poshtë: krahasimi i algoritmeve dhe butoni që i kontrollon zgjidhjet me programin **zyrtar** të ESA. |
 
 **Udhëzuesi për studim:** [docs/Udhezuesi_Torso.pdf](docs/Udhezuesi_Torso.pdf), i gjithë problemi, algoritmet,
 kompleksitetet dhe pyetjet e mundshme me përgjigje.
@@ -86,10 +86,11 @@ kompleksitetet dhe pyetjet e mundshme me përgjigje.
 │   ├── algorithms/         ALGORITMET
 │   │   ├── random_search.py  baseline
 │   │   ├── greedy.py         min_degree + weighted_greedy
+│   │   ├── local_search.py   përmirësimi (local search)
 │   │   └── archive.py        ruajtja e kompromiseve më të mira
-│   ├── gui/                APLIKACIONI: party_tab.py (festa), graphs_tab.py (grafet), theme.py
+│   ├── gui/                APLIKACIONI: party_tab.py (si funksionon), graphs_tab.py (grafet), theme.py
 │   └── run.py              eksperimenti: çdo algoritëm × çdo graf → results/
-├── tests/                  testet (451)
+├── tests/                  testet (478)
 ├── docs/                   udhëzuesi PDF, problemi, kërkesat, vendimet, grafikët
 └── tools/vsi/              libraria ime ndihmëse (matja, grafikët), jo pjesë e algoritmeve
 ```
@@ -98,16 +99,16 @@ kompleksitetet dhe pyetjet e mundshme me përgjigje.
 
 ### 1. Problemi
 
-Hyrja është një graf me `n` kulme (mysafirët) dhe `m` skaje (njohjet). Zgjidhja është
+Hyrja është një graf me `n` kulme dhe `m` brinjë. Zgjidhja është
 `x = [p1, …, pn, t]`: një radhë e të gjitha kulmeve plus numri `t`.
 
-- Kur largohet (*eliminohet*) kulmi `v`, fqinjët e tij që janë ende aty lidhen të gjithë mes vete
-  (**skajet fill**). Numri i tyre është **out-degree** i `v`.
+- Kur eliminohet kulmi `v`, fqinjët e tij që janë ende aty lidhen të gjithë mes vete
+  (**brinjët fill**). Numri i tyre është **out-degree** i `v`.
 - **Torso** = kulmet në pozitat `t … n−1`. **Gjerësia** = out-degree më i madh brenda torsos.
 - Rregull zyrtar: nëse ndonjë kulm ka out-degree **mbi 500**, zgjidhja merr gjerësinë 501 (e pavlefshme).
 
 Shembulli zyrtar `x = [0,1,2,4,5,3,6,8,9,7, 6]` jep torso `[6, 8, 9, 7]` dhe gjerësi 2. Ky është testi i parë
-i programit tonë, dhe skeda 1 e aplikacionit e luan hap pas hapi.
+i programit tonë.
 
 ### 2. Pse është problem i vështirë
 
@@ -179,19 +180,41 @@ sa ka kulme:
 ("qendrat") mbahen më gjatë, sepse ato mbledhin shumë vija të reja. Provojmë disa vlera `α` dhe barazime të
 rastit derisa mbaron koha, dhe mbajmë më të mirat.
 
-#### 4.5 Kufijtë e poshtëm (`src/torso/bounds.py`)
+#### 4.5 Local search, metoda e përmirësimit (`src/algorithms/local_search.py`)
+
+**Ideja:** greedy ndërton një radhë të mirë, por nuk e ndryshon kurrë një vendim. Local search e merr radhën më
+të mirë të greedy-t dhe e ndryshon **pak nga pak**: e nxjerr **një** kulm nga radha dhe e vendos në një pozitë
+tjetër. Nëse radha nuk bëhet më e keqe, ndryshimin e mbajmë. Përndryshe e hedhim.
+
+- **Cili kulm lëviz?** Gjysmën e herëve kulmi me out-degree më të madh (ai që vendos gjerësinë), dhe e
+  çojmë **më vonë**, ku i kanë mbetur më pak fqinjë. Gjysmën tjetër, një kulm i rastit në një vend të rastit.
+- **Kur është më e mirë?** Krahasojmë fillimisht hipervëllimin e kurbës së radhës, pastaj, nëse ky është i
+  barabartë, shumën e `d²` (më pak punë). Pranojmë edhe "të barabartë", që radha të mos ngecë.
+
+```
+radha ← më e mira nga weighted greedy (40 % e kohës)
+sa ka kohë:
+    (i, j) ← (kulmi me out-degree më të madh, pozitë më vonë)   ose   (i rastit, i rastit)
+    e re ← radha me kulmin nga pozita i te pozita j
+    nëse pikët(e re) ≥ pikët(radha):  radha ← e re;  shtoje në arkiv
+```
+
+Çdo lëvizje kushton një llogaritje me bitset, `Θ((n + m) · n/64)`. Rasti më i mirë është i njëjtë me më të
+keqin, sepse llogaritja e simulon gjithmonë të gjithë radhën.
+
+#### 4.6 Kufijtë e poshtëm (`src/torso/bounds.py`)
 
 - **Degeneracia:** fshi vazhdimisht kulmin me më pak fqinj dhe mbaj mend numrin më të madh që pe. Arsyeja: në
   grupin ku secili ka ≥ k fqinj, kushdo që largohet i pari nga ai grup ka ende ≥ k fqinj, për çdo radhë.
 - **Minor-min-width:** njësoj, por kulmi **bashkohet** me një fqinj në vend që të fshihet. Kjo jep kufi më të fortë.
 
-#### 4.6 Zgjedhja e 20 zgjidhjeve
+#### 4.7 Zgjedhja e 20 zgjidhjeve
 
 Nga të gjitha kompromiset, zgjedhim 20 herë atë që e rrit më shumë hipervëllimin.
 
-#### 4.7 Kompleksiteti: rasti më i mirë dhe më i keq
+#### 4.8 Kompleksiteti: rasti më i mirë dhe më i keq
 
-`n` = kulme, `m` = skaje, `k = 500`, `R` = radhë të provuara brenda kohës, `I` = sa herë u përmirësua
+`n` = kulme, `m` = skaje, `k = 500`, `R` = radhë (ose lëvizje) të provuara brenda kohës, `I` = sa herë u përmirësua
 rezultati, `A` = sa kompromise ka arkivi (≤ n + 1), `F` = vija të shtuara.
 
 | Algoritmi | Koha: më e mira | Koha: më e keqja | Memoria |
@@ -202,6 +225,7 @@ rezultati, `A` = sa kompromise ka arkivi (≤ n + 1), `F` = vija të shtuara.
 | Random search | `R ·` versioni i shpejtë | i njëjti | `n · n/64 + I · n` |
 | Min-degree greedy | `n log n` (pemë) | `n³` pa kufi; **`m + n·k² + n·k·log n`** me kufirin 500 | `n + m + F` … `n²` |
 | Weighted greedy | `R ·` min-degree | `R ·` min-degree | si min-degree `+ I · n` |
+| Local search | greedy + `R ·` versioni i shpejtë | i njëjti | `n · n/64 + I · n` |
 | Degeneracia | `(n + m) log n` | `(n + m) log n` | `n + m` |
 | Minor-min-width | `n log n` (pemë) | `(n + m log n) · log n` | `n + m` |
 | Arkivi (shtimi i një radhe) | `n` | `n log n` | ruan radhën vetëm kur përmirëson |
@@ -228,32 +252,47 @@ Arsyetimi i plotë për çdo rresht, me shembujt kur ndodh rasti më i mirë dhe
 - Kufiri i poshtëm tregon kur s'ka më kuptim të kërkosh (grafi i madh: 499 = 499).
 
 ### 6. Metodologjia eksperimentale
-<!-- TODO (bashkë): kompjuteri, koha për algoritëm, seeds, metrikat. -->
+
+- **Kompjuteri:** Intel Core i7-7700HQ (2,8 GHz), 16 GB RAM, Windows 10, Python 3.14.
+- **Komanda:** `python tasks.py run`, pra çdo algoritëm × çdo graf, **10 sekonda** për secilin (`--budget 10`),
+  `seed = 0` (i njëjti për të gjithë, që rezultatet të përsëriten).
+- **Metrikat:** hipervëllimi (%) i 20 zgjidhjeve, ashtu siç e llogarit ESA; gjerësia me `t = 0`; koha; memoria
+  maksimale (me `tracemalloc`); sa radhë (ose lëvizje) u vlerësuan.
+- **Verifikimi:** çdo skedar dorëzimi i kontrolluar me programin **zyrtar** të ESA: 20/20 vektorë japin të njëjtat
+  vlera, në të tre grafet.
+- Shënim: `tracemalloc` e ngadalëson Python-in, prandaj në eksperiment algoritmet provojnë më pak radhë sesa
+  në aplikacion. Kjo vlen njësoj për të gjithë, pra krahasimi mbetet i drejtë.
 
 ### 7. Rezultatet
 
-| Grafi | Random | Min-degree | Weighted greedy (yni) | Kufiri i poshtëm |
-|---|--:|--:|--:|--:|
-| I vogël: gjerësia (t = 0) | 67 | 20 | **19** | 5 |
-| I mesëm: gjerësia (t = 0) | asnjë e vlefshme | 285 | **276** | 41 |
-| I madh: gjerësia (t = 0) | asnjë e vlefshme | **499** | **499** | 499 → **optimale** |
+| Grafi | Random | Min-degree | Weighted greedy (yni) | Local search | Kufiri i poshtëm |
+|---|--:|--:|--:|--:|--:|
+| I vogël: gjerësia (t = 0) | 67 | 20 | **19** | 20 | 5 |
+| I mesëm: gjerësia (t = 0) | asnjë e vlefshme | 285 | **276** | 279 | 41 |
+| I madh: gjerësia (t = 0) | asnjë e vlefshme | **499** | **499** | **499** | 499 → **optimale** |
+| I vogël: hipervëllimi | 95,75 % | 98,54 % | **98,61 %** | 98,54 % | |
+| I mesëm: hipervëllimi | 0 % | 81,60 % | **82,13 %** | 81,95 % | |
+| I madh: hipervëllimi | 0 % | **81,44 %** | **81,44 %** | **81,44 %** | |
 
 Tabela e plotë më poshtë mbushet automatikisht nga `python tasks.py report`.
 
 <!-- vsi:results:start -->
-_Generated by VSI on 2026-11-30 from `results/metrics.csv`._
+_Generated by VSI on 2026-12-01 from `results/metrics.csv`._
 
 | instance | algorithm | seconds | peak_mb | evaluated | pruned | pruned_pct | n | fitness | hypervolume_pct | width_full_graph | solutions |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| small-graph | random_search | 10.05 | 5.548 | 494 | 0 | 0 | 1357 | 95.75 | 95.75 | 67 | 20 |
-| small-graph | min_degree | 0.0471 | 0.848 | 1 | 0 | 0 | 1357 | 98.54 | 98.54 | 20 | 20 |
-| small-graph | weighted_greedy | 10.05 | 6.399 | 221 | 0 | 0 | 1357 | 98.61 | 98.61 | 19 | 20 |
-| medium-graph | random_search | 10.02 | 0.367 | 277 | 0 | 0 | 1399 | 0 | 0 |  | 0 |
-| medium-graph | min_degree | 1.005 | 7.12 | 1 | 0 | 0 | 1399 | 81.6 | 81.6 | 285 | 20 |
-| medium-graph | weighted_greedy | 11.04 | 8.812 | 11 | 0 | 0 | 1399 | 82.13 | 82.13 | 276 | 20 |
-| large-graph | random_search | 10.15 | 0.899 | 16 | 0 | 0 | 2426 | 0 | 0 |  | 0 |
-| large-graph | min_degree | 6.34 | 24.75 | 1 | 0 | 0 | 2426 | 81.44 | 81.44 | 499 | 20 |
-| large-graph | weighted_greedy | 13.75 | 26.55 | 2 | 0 | 0 | 2426 | 81.44 | 81.44 | 499 | 20 |
+| small-graph | random_search | 10.04 | 1.458 | 557 | 0 | 0 | 1357 | 95.75 | 95.75 | 67 | 20 |
+| small-graph | min_degree | 0.0538 | 0.847 | 1 | 0 | 0 | 1357 | 98.54 | 98.54 | 20 | 20 |
+| small-graph | weighted_greedy | 10.01 | 0.996 | 269 | 0 | 0 | 1357 | 98.61 | 98.61 | 19 | 20 |
+| small-graph | local_search | 10.01 | 0.989 | 425 | 0 | 0 | 1357 | 98.54 | 98.54 | 20 | 20 |
+| medium-graph | random_search | 10.02 | 0.367 | 308 | 0 | 0 | 1399 | 0 | 0 |  | 0 |
+| medium-graph | min_degree | 0.8344 | 7.119 | 1 | 0 | 0 | 1399 | 81.6 | 81.6 | 285 | 20 |
+| medium-graph | weighted_greedy | 10.2 | 8.75 | 11 | 0 | 0 | 1399 | 82.13 | 82.13 | 276 | 20 |
+| medium-graph | local_search | 10.17 | 8.731 | 120 | 0 | 0 | 1399 | 81.95 | 81.95 | 279 | 20 |
+| large-graph | random_search | 10.45 | 0.902 | 20 | 0 | 0 | 2426 | 0 | 0 |  | 0 |
+| large-graph | min_degree | 5.078 | 24.75 | 1 | 0 | 0 | 2426 | 81.44 | 81.44 | 499 | 20 |
+| large-graph | weighted_greedy | 10.78 | 26.57 | 2 | 0 | 0 | 2426 | 81.44 | 81.44 | 499 | 20 |
+| large-graph | local_search | 10.37 | 26.53 | 10 | 0 | 0 | 2426 | 81.44 | 81.44 | 499 | 20 |
 
 ![front_large-graph](docs/figures/front_large-graph.png)
 ![front_medium-graph](docs/figures/front_medium-graph.png)
@@ -263,13 +302,65 @@ _Generated by VSI on 2026-11-30 from `results/metrics.csv`._
 <!-- vsi:results:end -->
 
 ### 8. Krahasimi dhe shkallëzimi (teoria kundrejt matjeve)
-<!-- TODO -->
+
+**Krahasimi i algoritmeve**
+
+- **Random** nuk gjen asnjë zgjidhje të vlefshme te grafi i mesëm dhe i madh: radhët e rastit e kalojnë
+  shpejt kufirin 500. Kjo tregon pse duhet një strategji.
+- **Weighted greedy** është më i miri: 20 → 19 te grafi i vogël dhe 285 → 276 te i mesmi.
+- **Local search**, me të njëjtën kohë, del pak më keq se weighted greedy (279 kundrejt 276). Ai ia lë greedy-t
+  vetëm 40 % të kohës, kështu bën më pak rifillime, dhe një lëvizje e vetme rrallë e ul maksimumin te
+  "bërthama" e dendur në fund të radhës. Por starti i tij nuk përkeqësohet kurrë. **Përfundimi:** te këto grafe,
+  koha shfrytëzohet më mirë me shumë rifillime greedy sesa me ndryshime të vogla mbi një radhë.
+- **Grafi i madh:** të tre metodat e mira japin 499 = kufiri i poshtëm. Pra rezultati është **optimal**.
+
+**Shkallëzimi: vlerësuesi bitset**
+
+Teoria: `Θ((n + m) · n/64)`. Kur `m ≈ 4n`, kjo është `Θ(n²)`, pra **×4** kur `n` dyfishohet. E matëm në
+grafe të rastit me `m = 4n` dhe radhë të rastit:
+
+| n | 500 | 1 000 | 2 000 | 4 000 | 8 000 |
+|---|--:|--:|--:|--:|--:|
+| koha | 0,8 ms | 1,9 ms | 4,1 ms | 14,8 ms | 46 ms |
+| herë më shumë | | ×2,2 | ×2,2 | ×3,6 | ×3,1 |
+
+Për `n` të vogël rritja është rreth ×2, pra si lineare. Arsyeja: një OR mbi `n/64` fjalë është shumë i shpejtë
+dhe koha dominohet nga kostoja fikse e Python-it për çdo veprim. Kur `n ≥ 4 000`, `n/64` fjalët fillojnë të
+ndihen dhe rritja i afrohet ×4, siç parashikon teoria.
+
+**Shkallëzimi: min-degree greedy**
+
+| Grafi | n | m | Gjerësia | Koha |
+|---|--:|--:|--:|--:|
+| I vogël | 1 357 | 2 280 | 20 | 0,05 s |
+| I mesëm | 1 399 | 13 799 | 285 | 0,83 s |
+| I madh | 2 426 | 253 895 | 499 | 5,1 s |
+
+Grafi i vogël dhe i mesmi kanë pothuajse të njëjtin `n`, por koha ndryshon **16 herë**. Kjo përputhet me
+teorinë `O(n + m + Σ d² + (m + F) log n)`: koha varet nga `d` (sa fqinjë ka kulmi kur eliminohet), jo nga `n`.
+Gjerësia 285 kundrejt 20 do të thotë `d²` shumë më i madh.
 
 ### 9. Kufizimet dhe puna e ardhshme
-<!-- TODO -->
+
+- Te grafi i vogël dhe i mesëm ka ende hendek mes zgjidhjes dhe kufirit të poshtëm (19 kundrejt 5, 276 kundrejt
+  41). Nuk dimë sa larg jemi nga optimumi: ose zgjidhja mund të përmirësohet, ose kufiri është i dobët.
+- Local search e vlerëson çdo lëvizje nga e para, `Θ((n + m) · n/64)`. Një **vlerësim inkremental**, që rillogarit
+  vetëm nga pozita e ndryshuar, do lejonte shumë më shumë lëvizje.
+- **Simulated annealing** (pranon herë pas here edhe më keq) mund të dalë nga "rrafshnalta" ku ngec hill climbing.
+- Kufij më të fortë të poshtëm (p.sh. *contraction degeneracy* me strategji të tjera) do e ngushtonin hendekun.
+- Python është i ngadaltë për cikle. Një version në C++ do provonte shumë më tepër radhë brenda së njëjtës kohë.
 
 ### 10. Përfundimet
-<!-- TODO -->
+
+- Problemi është NP-i vështirë, sepse rasti `t = 0` është treewidth. Prandaj përdorëm heuristika dhe kufij të
+  poshtëm.
+- Dy ide e bënë kërkimin të shpejtë: **një radhë jep `n` kompromise** (maksimumi i "bishtit"), dhe
+  **vlerësuesi bitset** me argumentin e prindit.
+- **Weighted greedy** (varianti ynë) dha rezultatet më të mira. Te grafi i madh arritëm **optimumin e vërtetuar**
+  (499 = kufiri i poshtëm).
+- Local search funksionon, por me të njëjtën kohë nuk e mund weighted greedy-n me rifillime. Ky është rezultat
+  i vlefshëm: tregon që, për këto grafe, larmia e radhëve vlen më shumë se përmirësimi i një radhe të vetme.
+- Programi ynë dhe programi zyrtar i ESA japin të njëjtat vlera për çdo zgjidhje të dorëzuar.
 
 ### Mjetet e përdorura
 - **VSI** (https://github.com/andikuqi/vsi, libraria ime): struktura fillestare, shkarkimi i të dhënave, matja

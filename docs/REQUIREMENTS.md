@@ -11,7 +11,7 @@ Tick a box (`[x]`) only when it is done **and** verified. `python tasks.py check
 ## Algorithms
 - [x] Baseline (random search) runs end to end with the official fitness <!-- auto:baseline -->
 - [x] Greedy constructive heuristic (e.g. min-degree or min-fill ordering)
-- [ ] Improvement method (local search / simulated annealing / tabu)
+- [x] Improvement method (local search / simulated annealing / tabu)
 - [x] Multi-objective method producing several trade-offs (e.g. sweep of t, evolutionary / NSGA-style)
 - [x] At least one idea designed or modified by us (documented in DECISIONS.md)
 
@@ -25,9 +25,9 @@ Tick a box (`[x]`) only when it is done **and** verified. `python tasks.py check
 - [x] Results on all three graphs
 - [x] Pareto front plot per graph + hypervolume
 - [x] Algorithm comparison table
-- [ ] Scaling discussion (theory vs measured)
+- [x] Scaling discussion (theory vs measured)
 
 ## Delivery
 - [x] Submission JSON for each problem, verified with the official scorer
-- [ ] README report complete (all sections filled)
+- [x] README report complete (all sections filled)
 - [ ] Defense preparation: can explain every algorithm and design decision

@@ -28,6 +28,6 @@ Tick a box (`[x]`) only when it is done **and** verified. `python tasks.py check
 - [ ] Scaling discussion (theory vs measured)
 
 ## Delivery
-- [ ] Submission JSON for each problem, verified with the official scorer
+- [x] Submission JSON for each problem, verified with the official scorer
 - [ ] README report complete (all sections filled)
 - [ ] Defense preparation: can explain every algorithm and design decision

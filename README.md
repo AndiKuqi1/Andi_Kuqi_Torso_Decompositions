@@ -66,7 +66,7 @@ Të tjera: `python tasks.py test` (testet), `python tasks.py run --budget 30` (e
 
 | Skeda | Çfarë tregon |
 |---|---|
-| **1 · Festa** | Festa e mësipërme si animacion: zgjidh radhën, shtyp ▶ Fillo. Kush largohet shkëlqen, vijat e reja "rriten", numri i tij del si kartë. |
+| **1 · Festa** | Festa e mësipërme si animacion: zgjidh radhën, shtyp ▶ Fillo. Kush largohet shkëlqen, vijat e reja "rriten", numri i tij del si kartë. Kutia "Kompleksiteti" tregon për çdo hap kohën (punën), pastaj hapësirën (memorien), dhe nëse hapi është best case apo worst case. |
 | **2 · Grafet e ESA** | Zgjidh grafin dhe algoritmin, shtyp ▶ Fillo. Çdo kulm shfaqet si shtyllë (lartësia = numri i tij); vija e gjelbër `t` tërhiqet me maus. Poshtë: krahasimi i algoritmeve dhe butoni që i kontrollon zgjidhjet me programin **zyrtar** të ESA. |
 
 **Udhëzuesi për studim:** [docs/Udhezuesi_Torso.pdf](docs/Udhezuesi_Torso.pdf), i gjithë problemi, algoritmet,

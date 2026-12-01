@@ -88,3 +88,13 @@ Append one entry per decision (agents: always do this when adding or changing an
   New: `docs/Udhezuesi_Torso.pdf`, a 16-page study guide in Albanian (problem, algorithms, complexity
   best/worst time and space with reasons, likely questions with answers).
 - Why: fewer screens and options are easier to present; the guide is for preparing the defence.
+
+## 2026-11-30 — Complexity box in the party animation; all submissions checked
+- What: tab 1 shows a "Kompleksiteti" box. During each step, first the TIME (pairs of friends checked,
+  d·(d-1)/2), then the SPACE (edges kept in memory), then whether the step is the best case (0 work) or the
+  worst case (most work of this order). Cards get a small "best" / "worst" tag. At the end it shows
+  best O(n + m) / worst O(n³) time and best O(n + m) / worst O(n²) space. The numbers come from
+  `Step.work`, `Game.edges_in_memory`, `Game.step_case` in `party_model.py` (tested).
+- All 7 submission files in results/ (3 problems) were scored with the official ESA code: 20/20 vectors
+  give exactly our fitness, problem ids and the challenge id are right, at most 20 vectors each.
+- Why: the professor asks about best/worst time and space; seeing them during the animation makes it simple.

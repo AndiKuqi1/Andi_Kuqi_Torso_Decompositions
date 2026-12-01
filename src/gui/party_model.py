@@ -38,6 +38,11 @@ class Step:
     def degree(self) -> int:
         return len(self.out_neighbours)
 
+    @property
+    def work(self) -> int:
+        """Time of this step: every pair of remaining friends is checked once = d·(d-1)/2 pairs."""
+        return self.degree * (self.degree - 1) // 2
+
 
 @dataclass
 class Game:
@@ -61,6 +66,18 @@ class Game:
     def fill_until(self, k: int) -> list[tuple[int, int]]:
         """All fill edges created by the first k eliminations."""
         return [e for s in self.steps[:k] for e in s.fill]
+
+    def edges_in_memory(self, k: int) -> int:
+        """Space after k steps: the original edges + the new edges made so far."""
+        original = sum(len(a) for a in self.adj) // 2
+        return original + len(self.fill_until(k))
+
+    def step_case(self, i: int) -> str:
+        """'best' = step i costs no work, 'worst' = step i costs the most work of this order, else 'middle'."""
+        work = [s.work for s in self.steps]
+        if work[i] == 0:
+            return "best"
+        return "worst" if work[i] == max(work) else "middle"
 
     def all_edges(self) -> list[tuple[int, int, bool]]:
         """(u, v, is_fill) for the original and all fill edges."""

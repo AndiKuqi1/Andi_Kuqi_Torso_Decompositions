@@ -28,6 +28,12 @@ PAUSE = 1.5              # pause between two guests when playing
 TYPE_TIME = 1.8          # the sentence on top is "typed" in this many seconds
 FLY_IN = 0.35            # guests fly in one after another, this many seconds apart
 CANVAS_BG = "#0f1626"
+BOX_W = 280              # width of the "Kompleksiteti" box on the right
+
+# best / worst step: colour and text (shown in the box and under the cards)
+CASES = {"best": ("#3ddc84", "RASTI MË I MIRË", "best case: 0 punë"),
+         "worst": ("#ff5f6d", "RASTI MË I KEQ", "worst case: hapi me më shumë punë"),
+         "middle": ("#ffae42", "RAST MESATAR", "as më i miri, as më i keqi")}
 
 # Where the 5 guests are drawn (fractions of the graph area), like the picture in the README.
 PARTY_XY = [(0.12, 0.12), (0.5, 0.12), (0.12, 0.88), (0.5, 0.88), (0.88, 0.5)]
@@ -211,8 +217,9 @@ class PartyTab(ttk.Frame):
         current = g.steps[k] if p is not None else None
         intro = now - self.intro_start
         top, bottom = 120, h - 175
-        side = min(w - 160, (bottom - top) * 1.9)
-        left = (w - side) / 2
+        room = w - BOX_W - 32                                            # width left for the graph
+        side = min(room - 140, (bottom - top) * 1.9)
+        left = (room - side) / 2
         xy = {v: (left + fx * side, top + fy * (bottom - top)) for v, (fx, fy) in enumerate(PARTY_XY)}
         edge_alpha = ease((intro - FLY_IN * g.n) / 0.8)              # edges appear after the guests
 
@@ -221,6 +228,56 @@ class PartyTab(ttk.Frame):
         for v in range(g.n):                                             # 2. guests
             self._draw_guest(v, xy[v], k, p, current, t, intro, now)
         self._draw_cards(w, h, k, p, t, now)                             # 3. cards + result
+        self._draw_complexity(w, h, k, p, now)                           # 4. time + space box
+
+    def _draw_complexity(self, w, h, k, p, now):
+        """Box on the right. During a step: first the TIME appears, then the SPACE, then best/worst case."""
+        c, g = self.canvas, self.game
+        x0, y0, x1, y1 = w - BOX_W - 16, 110, w - 16, h - 175
+        self._round_rect(x0, y0, x1, y1, 16, fill=theme.PANEL, outline=theme.BORDER, width=2)
+        x, tw = x0 + 18, BOX_W - 36
+        c.create_text(x, y0 + 16, anchor="nw", text="KOMPLEKSITETI", fill=theme.MUTED, font=(theme.FONT, 11, "bold"))
+
+        j = k if p is not None else k - 1                                # the step we talk about
+        if j < 0:
+            c.create_text(x, y0 + 50, anchor="nw", width=tw, fill=theme.MUTED, font=(theme.FONT, 11),
+                          text="Shtyp ▶ Fillo. Këtu shihet sa KOHË (punë) dhe sa HAPËSIRË (memorie) "
+                               "kërkon çdo hap.")
+            return
+        s = g.steps[j]
+        done = p is None                                                 # step finished: show everything
+        a_time = 1.0 if done else ease((p - 0.3) / 0.15)                 # time appears first …
+        a_space = 1.0 if done else ease((p - 0.5) / 0.15)                # … then space …
+        a_case = 1.0 if done else ease((p - 0.7) / 0.15)                 # … then best / worst case
+        finished = self.finished_at is not None
+
+        # TIME: every pair of friends of the leaving guest is checked once
+        total = sum(st.work for st in g.steps[:j + (1 if a_time > 0 else 0)])
+        self._complexity_row(x, y0 + 46, tw, "KOHA (sa punë)", theme.ACCENT, a_time,
+                             "best: O(n + m)    worst: O(n³)" if finished else
+                             f"{PARTY_NAMES[s.vertex]} ka {s.degree} të njohur → {s.work} çifte",
+                             f"{total} kontrolle gjithsej")
+
+        # SPACE: the edges we must remember (old + new)
+        self._complexity_row(x, y0 + 136, tw, "HAPËSIRA (sa memorie)", "#c084fc", a_space,
+                             "best: O(n + m)    worst: O(n²)" if finished else f"+{len(s.fill)} vija të reja",
+                             f"{g.edges_in_memory(j + 1)} vija në memorie")
+
+        # BEST / WORST CASE of this step (when finished: what n and m mean)
+        y = y0 + 226
+        if finished:
+            c.create_text(x, y, anchor="nw", width=tw, fill=theme.MUTED, font=(theme.FONT, 10),
+                          text=f"n = {g.n} mysafirë, m = {sum(len(a) for a in g.adj) // 2} vija.\n"
+                               "best: pak të njohur (p.sh. pemë).\nworst: të gjithë njihen me të gjithë.")
+        elif a_case > 0 and y + 60 < y1:
+            colour, title, sub = CASES[g.step_case(j)]
+            pop = ease_back(a_case)
+            glow = 0.5 + 0.5 * math.sin(now * 4)
+            self._round_rect(x, y, x + tw * pop, y + 56, 12, fill=mix(theme.PANEL, colour, 0.18),
+                             outline=mix(theme.PANEL, colour, 0.6 + 0.4 * glow), width=2)
+            if pop > 0.6:
+                c.create_text(x + 12, y + 8, anchor="nw", text=title, fill=colour, font=(theme.FONT, 13, "bold"))
+                c.create_text(x + 12, y + 32, anchor="nw", text=sub, fill=theme.TEXT, font=(theme.FONT, 10))
 
     def _draw_edge(self, u, v, is_new, xy, k, p, current, alpha):
         c = self.canvas
@@ -313,6 +370,10 @@ class PartyTab(ttk.Frame):
                 if free:
                     c.create_text(mx, my + 36 * scale, text="falas", fill=theme.MUTED,
                                   font=(theme.FONT, max(6, int(9 * scale))))
+            case = g.step_case(j)
+            if scale > 0.9 and case != "middle":                         # small tag under the card
+                c.create_text(mx, y0 + ch + 12, text="worst" if case == "worst" else "best",
+                              fill=CASES[case][0], font=(theme.FONT, 9, "bold"))
 
         rx = 32 + g.n * (cw + gap) + 30                                  # the result, right of the cards
         c.create_text(rx, y0 + 8, anchor="nw", text="GJERËSIA", fill=theme.MUTED, font=(theme.FONT, 11, "bold"))
@@ -324,6 +385,17 @@ class PartyTab(ttk.Frame):
                           fill=theme.MUTED, font=(theme.FONT, 11))
         else:
             c.create_text(rx, y0 + 30, anchor="nw", text="?", fill=theme.MUTED, font=(theme.FONT, 48, "bold"))
+
+    def _complexity_row(self, x, y, tw, title, colour, a, detail, big):
+        """One part of the box: a title, one small line, one big number. `a` = how visible (0 … 1)."""
+        c = self.canvas
+        c.create_text(x, y, anchor="nw", text=title, fill=mix(theme.PANEL, colour, max(a, 0.25)),
+                      font=(theme.FONT, 12, "bold"))
+        if a > 0:
+            c.create_text(x, y + 24, anchor="nw", width=tw, text=detail, fill=mix(theme.PANEL, theme.TEXT, a),
+                          font=(theme.FONT, 11))
+            c.create_text(x, y + 48, anchor="nw", text=big, fill=mix(theme.PANEL, theme.TEXT, a),
+                          font=(theme.FONT, 14, "bold"))
 
     def _round_rect(self, x1, y1, x2, y2, r, **kw):
         pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2, x2 - r, y2, x1 + r, y2,

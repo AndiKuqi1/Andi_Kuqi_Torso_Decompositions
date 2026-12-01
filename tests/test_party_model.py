@@ -26,6 +26,17 @@ def test_party_example_from_the_readme():
     assert good.width(2) == 1                                    # the first 2 guests are "free"
 
 
+def test_party_work_space_and_cases():
+    """The numbers shown in the 'Kompleksiteti' box of the app."""
+    good = play(party_graph(), PARTY_GOOD_ORDER)
+    assert [s.work for s in good.steps] == [1, 1, 0, 0, 0]       # d·(d-1)/2 pairs of friends
+    assert [good.step_case(i) for i in range(5)] == ["worst", "worst", "best", "best", "best"]
+    assert good.edges_in_memory(0) == 5 and good.edges_in_memory(5) == 6
+    bad = play(party_graph(), PARTY_BAD_ORDER)
+    assert bad.steps[0].work == 3 and bad.step_case(0) == "worst"
+    assert bad.edges_in_memory(1) == 8                           # 5 old edges + 3 new ones
+
+
 @pytest.mark.parametrize("seed", range(30))
 def test_demo_degrees_equal_the_evaluator(seed):
     rng = random.Random(seed)
